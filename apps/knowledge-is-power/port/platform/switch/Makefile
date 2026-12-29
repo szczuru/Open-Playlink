@@ -11,15 +11,18 @@ include $(DEVKITPRO)/libnx/switch_rules
 # No icon is set on purpose: the project contains no artwork of the original game.
 # byo-apk (--nro) and the web page add the one from the user's own APK.
 TARGET		:=	kip
+BUILD		:=	build
 APP_TITLE	:=	Knowledge is Power
 APP_AUTHOR	:=	Open-Playlink
-# Number of commits and the commit itself, e.g. r12-1a2b3c4 (at most 15 characters).
+# The version is in app.json (at most 15 characters).
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+APP_VERSION	:=	$(shell sed -n 's/^  "version": "\([0-9.]*\)".*/\1/p' $(CURDIR)/../../../app.json)
 ifeq ($(strip $(APP_VERSION)),)
-APP_VERSION	:=	$(shell n=`git rev-list --count HEAD 2>/dev/null` && echo r$$n-`git rev-parse --short=7 HEAD` || echo dev)
+$(error "No version in app.json")
+endif
 endif
 export APP_VERSION
 NO_ICON		:=	1
-BUILD		:=	build
 SOURCES		:=	. ../common ../../core
 DATA		:=
 INCLUDES	:=

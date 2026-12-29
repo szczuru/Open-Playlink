@@ -51,7 +51,7 @@ function draw() {
   $('chosen').textContent = file ? `${file.name} (${Math.round(file.size / 1e6)} MB)` : t.drop;
   if (site) {
     const chosen = app(), device = target();
-    $('version').textContent = site.version;
+    $('version').textContent = chosen.version;
     $('apps').replaceChildren(...site.apps.map((a) => choice('app', a.id, a.name, a.localName, { checked: a === chosen })));
     const usable = Object.keys(chosen.targets).filter((k) => chosen.targets[k]);
     const current = usable.includes(device) ? device : usable[0];
@@ -104,7 +104,7 @@ for (const type of ['dragover', 'dragleave', 'drop']) {
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
   if (worker || !file) return;
-  const chosen = app(), device = target(), { output, version } = chosen.targets[device];
+  const chosen = app(), device = target(), { output } = chosen.targets[device];
   if (link) URL.revokeObjectURL(link);
   link = null;
   worker = new Worker('worker.js', { type: 'module' });
@@ -112,7 +112,7 @@ $('form').addEventListener('submit', (e) => {
   worker.onmessage = ({ data }) => {
     if (data.kind === 'done') {
       link = URL.createObjectURL(data.zip);
-      finish({ kind: 'done', size: data.zip.size, target: device, output, name: `${chosen.id}-${device}-${version}.${output}` });
+      finish({ kind: 'done', size: data.zip.size, target: device, output, name: `${chosen.id}-${device}-${chosen.version}.${output}` });
     } else if (data.kind === 'failed') finish(data);
     else show({ ...data, steps: chosen.steps });
   };

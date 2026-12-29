@@ -12,7 +12,7 @@ cd apps/knowledge-is-power/port/platform/switch
 make
 ```
 
-W Homebrew Menu program nazywa się „Knowledge is Power”, a wersja to liczba commitów i skrót commita (można ją podać: `make APP_VERSION=…`). Zbudowany `kip.nro` nie ma ikony; wstawia ją z APK narzędzie `byo-apk` (`--nro`) albo strona.
+W Homebrew Menu program nazywa się „Knowledge is Power”, a wersja pochodzi z `app.json`. Zbudowany `kip.nro` nie ma ikony; wstawia ją z APK narzędzie `byo-apk` (`--nro`) albo strona.
 
 Na karcie SD: `kip.nro` do `switch/`, a katalog `switch/kip/` z narzędzia BYO-APK obok. Konsola i PS4 muszą być w tej samej sieci.
 
@@ -27,7 +27,7 @@ Wymagany [vitasdk](https://vitasdk.org) z pakietem `libvita2d`.
 ```
 export VITASDK=…
 cd apps/knowledge-is-power/port/platform/vita
-make VITA_VERSION=01.02
+make
 ```
 
 Powstaje `kip.vpk` bez zasobów i ikony. Gotowy pakiet składa strona albo:
@@ -40,7 +40,7 @@ Port szuka zasobów w pakiecie (`app0:kip/`), a gdy ich tam nie ma, w `ux0:data/
 
 Sterowanie: dotyk albo kursor (gałki lub krzyżak, **krzyżyk** = dotknięcie), **kółko** = wstecz, **START** = menu.
 
-To pierwsza wersja, nieuruchamiana jeszcze na konsoli. Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`). Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
+Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`). Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
 
 Zwykłe, rozciągane i brokatowe obrazki `GpuCanvas::direct` daje układowi graficznemu prosto z atlasu, więc nowy ekran nie czeka na procesor. Obrazki i dźwięki są wczytywane na starcie (`App::preload`). Przy każdej zmianie ekranu `log.txt` dostaje czas jego pierwszego obrazu.
 

@@ -7,8 +7,8 @@ endif
 TARGET		:=	kip
 TITLE		:=	Knowledge is Power
 TITLE_ID	:=	OPLK00001
-# The system accepts only NN.NN. The published builds count commits: 01.02 is the second one, 02.00 the hundredth.
-VITA_VERSION	?=	01.00
+# The version is in app.json. The system accepts only NN.NN, so 1.0 is 01.00 there.
+VITA_VERSION	?=	$(shell sed -n 's/^  "version": "\([0-9]*\)\.\([0-9]*\)".*/0\1.0\2/p' ../../../app.json | sed 's/0*\([0-9][0-9]\)\.0*\([0-9][0-9]\)$$/\1.\2/')
 BUILD		:=	build
 
 BIN		:=	$(VITASDK)/bin

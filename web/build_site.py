@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Składa stronę: python web/build_site.py KATALOG [WERSJA [WERSJA_VITA]]
+"""Składa stronę: python web/build_site.py KATALOG
 
-Vita ma własny zapis wersji (NN.NN), pozostałe platformy używają wspólnego.
 Kopiuje pliki strony oraz narzędzie i zbudowane programy każdej aplikacji z apps/*/app.json.
 """
 import json
@@ -15,8 +14,6 @@ PAGE = ("index.html", "style.css", "main.js", "worker.js")
 
 def main():
     out = pathlib.Path(sys.argv[1])
-    version = sys.argv[2] if len(sys.argv) > 2 else "dev"
-    versions = {"vita": sys.argv[3]} if len(sys.argv) > 3 else {}
     out.mkdir(parents=True, exist_ok=True)
     for name in PAGE:
         shutil.copy(ROOT / "web" / name, out / name)
@@ -34,11 +31,10 @@ def main():
             if target:
                 source = path.parent / target["runtime"]
                 target["runtime"] = name + source.suffix
-                target["version"] = versions.get(name, version)
                 shutil.copy(source, files / target["runtime"])      # a missing build stops everything
         apps.append(app)
-    (out / "apps.json").write_text(json.dumps({"version": version, "apps": apps}, ensure_ascii=False), encoding="utf-8")
-    print("%s: %d aplikacji, wersja %s" % (out, len(apps), version))
+    (out / "apps.json").write_text(json.dumps({"apps": apps}, ensure_ascii=False), encoding="utf-8")
+    print("%s: %s" % (out, ", ".join("%s %s" % (a["id"], a["version"]) for a in apps)))
 
 
 if __name__ == "__main__":
