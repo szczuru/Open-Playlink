@@ -8,8 +8,16 @@
   "module": "kip_assets",
   "steps": 173,
   "targets": {
-    "switch": { "runtime": "port/platform/switch/kip.nro" },
-    "vita": null,
+    "switch": {
+      "runtime": "port/platform/switch/kip.nro",
+      "output": "zip",
+      "status": "ready"
+    },
+    "vita": {
+      "runtime": "port/platform/vita/kip.vpk",
+      "output": "vpk",
+      "status": "untested"
+    },
     "ios": null,
     "new3ds": null
   }

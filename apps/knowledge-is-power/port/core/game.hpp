@@ -13,6 +13,7 @@ enum class Screen {
     Initial = 1, JoinedGame = 3, NameEntry = 4, Trivia = 8, CategorySelect = 9, PowerPlay = 10,
     ConfirmProfile = 15, Avatar = 18, Overrule = 19, Guesstimate = 20, Sorting = 21, Linking = 22,
     Holding = 30, LookAtTv = 33, Continue = 40,
+    Portrait = 118,     // second half of the original's screen 18
 };
 
 enum class ActivityType {

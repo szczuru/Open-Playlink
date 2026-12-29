@@ -1,6 +1,7 @@
 #include "mixer.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 
 #define STB_VORBIS_NO_STDIO
@@ -26,6 +27,10 @@ static constexpr int kRate = 48000, kMaxVariants = 16, kMaxVoices = 16;
 const std::vector<Mixer::Clip>& Mixer::clips(const std::string& event) {
     auto it = events_.find(event);
     if (it != events_.end()) return it->second;
+    return events_.emplace(event, decode(event)).first->second;
+}
+
+std::vector<Mixer::Clip> Mixer::decode(const std::string& event) const {
     std::vector<Clip> list;
     wire::Bytes data;
     for (int i = 1; i <= kMaxVariants && assets_.files().read("snd/" + event + "_" + std::to_string(i) + ".ogg", data); ++i) {
@@ -48,13 +53,21 @@ const std::vector<Mixer::Clip>& Mixer::clips(const std::string& event) {
         }
         free(pcm);
     }
-    return events_.emplace(event, std::move(list)).first->second;
+    return list;
 }
 
 void Mixer::preload() {
     for (const char* e : {"ANSWER_SELECT", "ANSWER_WRONG", "POWER_PLAY_FREEZE_CRACK", "POWER_PLAY_PAINT_WIPE", "POWER_PLAY_BOMB_TRIGGERED",
                           "CHALLENGE_SELECT_ITEM", "CHALLENGE_ANSWER_CORRECT", "CHALLENGE_ANSWER_WRONG", "GUESSTIMATE_SLIDER_MOVE"})
         clips(e);
+}
+
+void Mixer::preload(const std::set<std::string>& events, const std::function<void(int parts, const std::function<void(int)>& work)>& parallel) {
+    const std::vector<std::string> names(events.begin(), events.end());
+    std::vector<std::vector<Clip>> made(names.size());
+    std::atomic<size_t> next{0};
+    parallel(3, [&](int) { for (size_t i; (i = next.fetch_add(1)) < names.size();) made[i] = decode(names[i]); });
+    for (size_t i = 0; i < names.size(); ++i) events_.emplace(names[i], std::move(made[i]));
 }
 
 void Mixer::play(const std::string& event) {

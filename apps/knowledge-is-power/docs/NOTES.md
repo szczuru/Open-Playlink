@@ -516,7 +516,9 @@ Uproszczenia portu: pęknięcia, połysk farby i odłamki lodu są przybliżone,
 
 - Po `ClientPlayerProfileMessage` oryginał wysyła `ClientImageResourceContentTransferMessage` {TransferID, ImageGUID (nowy GUID), ImgType = 2}, a potem JPEG (jakość 75) jako transfer o tym id (`PartyGameFlowRequestProcessor.SendProfileInfo`).
 - Przed wyborem Power Play PS4 wysyła `ResourceRequirementsMessage` z listą portretów. Test na konsoli z 2 graczami: portret bez nadawcy nie przyszedł i gra stanęła na obu urządzeniach, a PS4 ponawiała listę co 30 s. Że brakowało właśnie portretu ze Switcha, to wniosek z logu.
-- Port nie ma aparatu, więc rysuje portret 512 x 512 z wybranej postaci (`Ui::drawOwnPortrait`). Rozmiar jest wyborem portu.
+- Na Vicie portretem jest zdjęcie z przedniej kamery. Oryginał prowadzi: wybór postaci -> podgląd (`AvatarSelectTakeASelfieInstruction`) -> `CAPTURE_CONFIRM` robi zdjęcie, drugi raz zatwierdza; `CANCEL_PHOTO` kasuje je. Dźwięki: 28 TAKE_PHOTO, 8 MISC_CAMERA_BUTTONS, 154 PROFILE_PHOTO_AREA_TRANSITION. To, że wysyłany obraz nie jest odbiciem lustrzanym, jest wyborem portu.
+- Filtr zdjęcia: prefaby `<Postać>CameraEffects` (tablica kolorów `LUT_*` 1024x32: czerwony i zielony wygładzone, niebieski zaokrąglony) i `<Postać>CameraProps/Vignette` (`|2(uv-0,5)|² · _Intensity · (1 - maska) · alfa`), u alpinisty też `Mountaineer_SnowCircleSettled` na dolnej połowie. Hot dog ma winietę wyłączoną, a naukowiec o sile 0. Port pomija rekwizyty 3D śledzące twarz, cząsteczki i ruchome tła.
+- Bez aparatu port rysuje portret 512 x 512 z wybranej postaci (`Ui::drawOwnPortrait`). Rozmiar jest wyborem portu.
 - `DoorIndex` w komunikatach liczy się od 0, obrazy `door_01`..`door_10` od 1. Oryginał dodaje 1 (`BuildFromMessage` obu zdarzeń).
 
 ### Układ ekranów

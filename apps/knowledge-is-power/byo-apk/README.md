@@ -12,6 +12,12 @@ python kip_assets.py verify  gra.apk
 python kip_assets.py extract gra.apk --out KATALOG --target switch --nro kip.nro
 ```
 
+Gotową paczkę w jednym pliku (ZIP na Switcha, VPK na Vitę) składa `build`:
+
+```
+python kip_assets.py build gra.apk --target vita --program kip.vpk --out gotowe.vpk
+```
+
 `--nro` jest opcjonalne i dotyczy Switcha: obok zasobów zapisuje podany program z ikoną z APK.
 
 | `--target` | Wynik w `KATALOG` | Gdzie skopiować |
@@ -41,5 +47,5 @@ Narzędzie odmawia zapisu do `port/` i `byo-apk/` oraz do niepustego katalogu, k
 
 ```
 python test_tool.py gra.apk KATALOG_ROBOCZY
-python test_nro.py
+python test_package.py
 ```

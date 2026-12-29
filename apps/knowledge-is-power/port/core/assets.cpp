@@ -13,6 +13,8 @@ static const Fallback kFallback[] = {
     {"Port_Connecting", "Connecting…", "Łączenie…"},
     {"Port_Cancel", "Cancel", "Anuluj"},
     {"Port_Language", "Choose a language", "Wybierz język"},
+    {"Port_NoPhoto", "Use the character instead", "Użyj postaci zamiast zdjęcia"},
+    {"AvatarSelectTakeASelfieInstruction", "Take a selfie", "Zrób selfie"},
     {"Port_Exit", "Close the app", "Zamknij aplikację"},
     {"Port_BadLink", "Weak connection", "Słabe połączenie"},
     {"Port_Rest", "Rest mode", "Tryb spoczynku"},

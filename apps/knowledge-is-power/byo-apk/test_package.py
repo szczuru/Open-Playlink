@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Test wstawiania ikony, bez APK: python test_nro.py [plik.nro]"""
+"""Test pakowania na Switcha i Vitę, bez APK: python test_package.py [plik.nro]"""
 import io
 import struct
 import sys
+import zipfile
 
 from PIL import Image
 
 import nro
+import vpk
 
 
 def parts(data):
@@ -36,6 +38,18 @@ def main():
             assert (nacp, romfs) == (nacp0, romfs0)
         assert nro.with_icon(new, icon) == new
     print("ikona w NRO: OK (%d plików)" % len(samples))
+
+    base = io.BytesIO()
+    with zipfile.ZipFile(base, "w") as z:
+        z.writestr("eboot.bin", b"program")
+        z.writestr("sce_sys/param.sfo", b"sfo")
+    made = zipfile.ZipFile(io.BytesIO(vpk.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a"), ("manifest.json", b"{}")])))
+    assert made.testzip() is None and len(set(made.namelist())) == len(made.namelist()) == 8
+    assert made.read("eboot.bin") == b"program" and made.read("sce_sys/param.sfo") == b"sfo" and made.read("kip/tex/a.png") == b"a"
+    for name, size in (("icon0.png", (128, 128)), ("livearea/contents/bg0.png", (840, 500)), ("livearea/contents/startup.png", (280, 158))):
+        picture = Image.open(io.BytesIO(made.read("sce_sys/" + name)))
+        assert (picture.size, picture.mode) == (size, "P"), name
+    print("pakiet VPK: OK")
 
 
 if __name__ == "__main__":

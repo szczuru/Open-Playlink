@@ -173,6 +173,10 @@ void Ui::click(Kind k, int i) {
         break;
     case Reconnect: client_.sound("GENERIC_BUTTON_CLICKED"); client_.dismissPopup(); join(lastIp_); break;
     case Unroll: client_.sound("KNOWLEDGE_SCROLL_CLICK"); factUnrolled_ = true; break;
+    case Shoot: client_.sound("TAKE_PHOTO"); flash_ = now_; host_.takePhoto(); break;
+    case Retake: client_.sound("MISC_CAMERA_BUTTONS"); host_.clearPhoto(); break;
+    case PhotoNext: client_.sound("CONFIRM_BUTTON_CLICKED"); client_.photoDone(); break;
+    case NoPhoto: host_.clearPhoto(); client_.photoDone(); break;
     case Mute: muted = !muted; client_.sound("GENERIC_BUTTON_CLICKED"); break;
     case LanguageMenu: client_.sound("GENERIC_BUTTON_CLICKED"); menu_ = false; languageMenu_ = true; break;
     case Language: client_.sound("GENERIC_BUTTON_CLICKED"); languageMenu_ = false; host_.setLanguage(kLanguages[i].code); break;
@@ -187,7 +191,7 @@ void Ui::back() {
     else if (s.popup.open) client_.dismissPopup();
     else if (s.screen == Screen::Initial && page_ != Page::Main) click(PageBack, 0);
     else if (s.screen == Screen::PowerPlay && s.ability.chosen >= 0) client_.clearAbility();
-    else if (s.screen == Screen::Avatar || s.screen == Screen::ConfirmProfile) client_.profileBack();
+    else if (s.screen == Screen::Avatar || s.screen == Screen::Portrait || s.screen == Screen::ConfirmProfile) client_.profileBack();
 }
 
 void Ui::menu() { menu_ = !menu_; }
@@ -295,6 +299,7 @@ void Ui::portrait(ICanvas& c, Rect r, const PlayerSlot& p) {
 void Ui::drawOwnPortrait(ICanvas& c, float size) {
     const auto& s = client_.state();
     c.clear({0.98f, 0.76f, 0.2f, 1});
+    if (!photo.empty() && c.image(photo, {0, 0, size, size}, kWhite)) return;
     c.round({size * 0.06f, size * 0.06f, size * 0.88f, size * 0.88f}, size * 0.44f, {1, 0.9f, 0.55f, 1});
     for (auto& k : kCharacters)
         if (s.lockedAvatar == k.id && c.image(std::string("tex/avatar_") + k.picture + ".png", {size * 0.1f, size * 0.06f, size * 0.8f, size * 0.88f}, kWhite))
@@ -355,7 +360,7 @@ void Ui::drawProfile(ICanvas& c) {
     if (s.screen == Screen::ConfirmProfile) {
         c.text(Font::Title, t("ConfirmProfileTitle"), {260, 60, 1400, 110}, 72, kWhite);
         for (auto& k : kCharacters)
-            if (s.lockedAvatar == k.id) c.image(std::string("tex/avatar_") + k.picture + ".png", {760, 180, 400, 560});
+            if (s.lockedAvatar == k.id && (photo.empty() || !c.image(photo, {680, 180, 560, 560}, kWhite))) c.image(std::string("tex/avatar_") + k.picture + ".png", {760, 180, 400, 560});
         c.text(Font::Title, s.name, {360, 750, 1200, 100}, 76, kWhite);
         button(c, {300, 890, 500, 130}, t("Port_Cancel"), Back);
         button(c, {1120, 890, 500, 130}, t("PopupConfirmButtonLabel"), Confirm);
@@ -423,6 +428,16 @@ void Ui::drawPaint(ICanvas& c) {
             c.place(std::string("tex/") + p.picture + ".png", p.corners(), a.colour, &b.wipe, face.empty() ? "" : "player:" + face);
         }
     }
+}
+
+void Ui::drawPortrait(ICanvas& c) {
+    c.text(Font::Title, t("AvatarSelectTakeASelfieInstruction"), {260, 30, 1400, 90}, 60, kWhite);
+    const Rect r{610, 150, 700, 700};
+    c.round(r.inset(-12), 400, kWhite);
+    if (!photo.empty()) c.image(photo, r, kWhite); else if (feed) c.image(kLivePicture, r, kWhite); else c.round(r, 400, kDark);
+    button(c, {160, 890, 700, 130}, t("Port_NoPhoto"), NoPhoto);
+    if (photo.empty()) button(c, {1060, 890, 700, 130}, t("AvatarSelectTakeASelfieInstruction"), Shoot, 0, feed);
+    else button(c, {1060, 890, 700, 130}, t("PopupConfirmButtonLabel"), PhotoNext);
 }
 
 void Ui::drawTrivia(ICanvas& c) {
@@ -717,6 +732,7 @@ void Ui::draw(ICanvas& c) {
     switch (s.screen) {
     case Screen::Initial: if (languageMenu_) drawLanguages(c); else drawInitial(c); break;
     case Screen::NameEntry: case Screen::Avatar: case Screen::ConfirmProfile: drawProfile(c); break;
+    case Screen::Portrait: drawPortrait(c); break;
     case Screen::Trivia: drawTrivia(c); break;
     case Screen::Guesstimate: drawGuess(c); break;
     case Screen::Sorting: drawSorting(c); break;

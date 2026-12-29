@@ -19,6 +19,8 @@ enum class Align { Left, Centre };
 
 constexpr char16_t kEatenChar = 0xE000;     // drawn as a hole in the text
 
+constexpr const char* kLivePicture = "player:camera";     // changes all the time; drawn as it is, without effects
+
 struct ICanvas {
     virtual ~ICanvas() = default;
     virtual void clear(Colour c) = 0;

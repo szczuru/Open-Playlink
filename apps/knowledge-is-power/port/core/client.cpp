@@ -258,8 +258,8 @@ void Client::onMessage(const std::string& type, const Json& m) {
         const std::string& id = m["AvatarID"].asString();
         if (m["Available"].asBool()) {
             s_.lockedAvatar = id;
-            sound("PROFILE_AVATAR_TO_CONFIRM");
-            if (s_.screen == Screen::Avatar) go(Screen::ConfirmProfile);
+            sound(camera ? "PROFILE_PHOTO_AREA_TRANSITION" : "PROFILE_AVATAR_TO_CONFIRM");
+            if (s_.screen == Screen::Avatar) go(camera ? Screen::Portrait : Screen::ConfirmProfile);
         } else {
             s_.lockedAvatar.clear();
             s_.avatarAvailable[id] = false;
@@ -485,7 +485,7 @@ static bool available(const GameState& s, const std::string& id) {
 void Client::lockAvatar() {
     if (s_.screen != Screen::Avatar || s_.selectedAvatar.empty() || trackedRequest_ >= 0) return;
     if (!available(s_, s_.selectedAvatar)) return;
-    if (s_.lockedAvatar == s_.selectedAvatar) { go(Screen::ConfirmProfile); return; }
+    if (s_.lockedAvatar == s_.selectedAvatar) { go(camera ? Screen::Portrait : Screen::ConfirmProfile); return; }
     trackedRequest_ = ++avatarRequest_;
     send("ClientRequestAvatarMessage", Json::object().set("RequestID", std::to_string(trackedRequest_))
         .set("AvatarID", s_.selectedAvatar).set("Request", true));
@@ -493,13 +493,20 @@ void Client::lockAvatar() {
 
 void Client::profileBack() {
     sound("BACK_BUTTON_CLICKED");
-    if (s_.screen == Screen::ConfirmProfile) {
+    if (s_.screen == Screen::ConfirmProfile && camera) go(Screen::Portrait);
+    else if (s_.screen == Screen::ConfirmProfile || s_.screen == Screen::Portrait) {
         // Give the character back so that others can take it.
         send("ClientRequestAvatarMessage", Json::object().set("RequestID", std::to_string(++avatarRequest_))
             .set("AvatarID", s_.lockedAvatar).set("Request", false));
         s_.lockedAvatar.clear();
         go(Screen::Avatar);
     } else if (s_.screen == Screen::Avatar && trackedRequest_ < 0) go(Screen::NameEntry);
+}
+
+void Client::photoDone() {
+    if (s_.screen != Screen::Portrait) return;
+    sound("PROFILE_AVATAR_TO_CONFIRM");
+    go(Screen::ConfirmProfile);
 }
 
 void Client::confirmProfile() {

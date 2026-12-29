@@ -1,8 +1,10 @@
-// Renders every screen to PPM files: screens <asset root> <output directory> [fallback font]
+// Renders every screen to PPM files: screens <asset root> <output directory> [fallback font] [language] [vita | gpu | vita-gpu]
 #include "scripted_console.hpp"
+#include "soft_gpu.hpp"
 #include "../core/ui.hpp"
 #include "../platform/common/mixer.hpp"
-#include "../platform/common/soft_canvas.hpp"
+#include "../platform/common/gpu_canvas.hpp"
+#include "../platform/common/photo.hpp"
 #include "../platform/common/stdio_files.hpp"
 
 #include <chrono>
@@ -12,7 +14,32 @@ struct Host : IHost {
     void requestText(const std::string&, const std::string&, int, bool) override {}
     void quit() override {}
     void setLanguage(const std::string& code) override { language = code; }
+    void takePhoto() override { if (photos) photos->take(); }
+    void clearPhoto() override { if (photos) photos->clear(); }
     std::string language;
+    PhotoBooth* photos = nullptr;
+};
+
+struct TestCamera : Camera {        // a face that looks to its left, on a background that changes from left to right
+    bool on = false, broken = false;
+    int starts = 0;
+    void start() override { on = true; ++starts; }
+    void stop() override { on = false; }
+    bool failed() override { return broken; }
+    bool frame(std::vector<uint32_t>& px) override {
+        if (!on || broken) return false;
+        px.resize((size_t)kSize * kSize);
+        for (int y = 0; y < kSize; ++y)
+            for (int x = 0; x < kSize; ++x) {
+                auto dot = [&](int cx, int cy, int rx, int ry) { float a = (x - cx) / (float)rx, b = (y - cy) / (float)ry; return a * a + b * b < 1; };
+                uint32_t c = 0x604020u + (uint32_t)(x / 4) * 0x000101u;
+                if (dot(240, 250, 130, 170)) c = 0x90B8E8u;
+                if (dot(210, 210, 16, 20) || dot(310, 210, 16, 20) || dot(260, 330, 60, 14)) c = 0x202040u;
+                px[(size_t)y * kSize + x] = c;      // cameras may leave the alpha at zero
+            }
+        if (filter) filter(px);
+        return true;
+    }
 };
 
 struct Found : IUdp {       // consoles that answer the search
@@ -35,9 +62,16 @@ int main(int argc, char** argv) {
     StdioFiles files(argv[1]);
     Assets assets(files);
     assets.load(argc > 4 ? argv[4] : "pl");
-    const int W = 1280, H = 720;
+    const bool vita = argc > 5 && !strncmp(argv[5], "vita", 4);   // its resolution and memory limits
+    const bool chip = argc > 5 && strstr(argv[5], "gpu");           // e.g. vita-gpu: put together by GpuCanvas
+    const int W = vita ? 960 : 1280, H = vita ? 540 : 720;
     std::vector<uint32_t> px(W * H);
-    SoftCanvas canvas(assets, W, H);
+    SoftGpu gpu(px, W, H);
+    std::unique_ptr<SoftCanvas> made;
+    if (chip) made = std::make_unique<GpuCanvas>(assets, W, H, gpu);
+    else made = std::make_unique<SoftCanvas>(assets, W, H);
+    SoftCanvas& canvas = *made;
+    if (vita) { canvas.imageBudget = 160u << 20; canvas.sheetBudget = 24u << 20; }
     canvas.parallel = [](int parts, const std::function<void(int)>& work) {
         std::vector<std::thread> t;
         for (int i = 1; i < parts; ++i) t.emplace_back(work, i);
@@ -45,7 +79,12 @@ int main(int argc, char** argv) {
         for (auto& x : t) x.join();
     };
     canvas.loadFonts();
-    canvas.preload();
+    std::vector<std::string> more;       // like App::preload
+    wire::Bytes manifest;
+    if (chip && files.read("manifest.json", manifest))
+        for (auto& f : Json::parse((const char*)manifest.data(), manifest.size())["files"].items())
+            if (f["path"].asString().compare(0, 4, "tex/") == 0 && f["path"].asString().compare(0, 9, "tex/logo_") != 0) more.push_back(f["path"].asString());
+    canvas.preload(more);
     wire::Bytes font;
     if (argc > 3 && StdioFiles("").read(argv[3], font)) canvas.addFallbackFont(font.data(), font.size());
     canvas.setTarget(px.data(), W);
@@ -59,23 +98,28 @@ int main(int argc, char** argv) {
     w.client.portrait = [&] { return canvas.jpeg(512, [&](ICanvas& c) { ui.drawOwnPortrait(c, 512); }); };
     w.client.sound = [&](const char* e) { mixer.play(e); ++soundsPlayed; };
     double slowest = 0;      // the first frame of a new screen prepares its pictures
+    auto frame = [&](Ui& u) { gpu.begin(); canvas.trim(); u.draw(canvas); canvas.finish(); };
     auto run = [&](double seconds) {
         for (double end = w.now + seconds; w.now < end;) {
             w.run(1 / 60.0);
             ui.update(w.now);
             auto t0 = std::chrono::steady_clock::now();
-            ui.draw(canvas);
+            gpu.blind = true;
+            frame(ui);
+            gpu.blind = false;
             slowest = std::max(slowest, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
         }
     };
     auto shot = [&](const char* name) {
         ui.update(w.now);
         auto tf = std::chrono::steady_clock::now();
-        ui.draw(canvas);
+        gpu.blind = chip;
+        frame(ui);
         double first = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tf).count();
         auto t0 = std::chrono::steady_clock::now();
-        for (int i = 0; i < 10; ++i) ui.draw(canvas);
+        for (int i = 0; i < 10; ++i) { gpu.blind = true; frame(ui); }
         double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / 10;
+        if (chip) { gpu.blind = false; frame(ui); }
         std::string path = std::string(argv[2]) + "/" + name + ".ppm";
         FILE* f = fopen(path.c_str(), "wb");
         if (!f) return;
@@ -84,7 +128,8 @@ int main(int argc, char** argv) {
         for (uint32_t p : px) for (int s : {0, 8, 16}) rgb.push_back((uint8_t)(p >> s));
         fwrite(rgb.data(), 1, rgb.size(), f);
         fclose(f);
-        printf("%-12s slowest %.0f, then %.2f ms\n", name, std::max(first, slowest), ms);
+        if (chip) printf("%-12s %3zu calls, %6zu vertices, %.1f screens of pixels, %zu MB of pictures, processor: slowest %.1f, then %.2f ms\n", name, gpu.calls, gpu.vertices, gpu.filled / double(W * H), gpu.bytes >> 20, std::max(first, slowest), ms);
+        else printf("%-12s slowest %.0f, then %.2f ms\n", name, std::max(first, slowest), ms);
         slowest = 0;
     };
     auto tap = [&](float x, float y) { ui.down(1, x, y); ui.up(1, x, y); };
@@ -95,9 +140,9 @@ int main(int argc, char** argv) {
     run(0.1);
     shot("01_initial");
     if (original) {
-        tap(1866, 54); ui.draw(canvas); shot("01b_options");
-        tap(1700, 213); ui.draw(canvas); shot("01c_help");
-        tap(1480, 888); ui.draw(canvas); shot("01d_address");
+        tap(1866, 54); frame(ui); shot("01b_options");
+        tap(1700, 213); frame(ui); shot("01c_help");
+        tap(1480, 888); frame(ui); shot("01d_address");
         ui.back(); ui.back();
     }
     ui.askLanguage();
@@ -198,7 +243,7 @@ int main(int argc, char** argv) {
     w.server.send("KnowledgeIsPower.ServerBeginTriviaAnsweringPhase", trivia(1, 20, {{kPaintConceal, 2}}));
     run(1);
     shot("12_gloop");
-    if (assets.present()) {     // the middle of every answer is hidden; the splats have gaps further out
+    if (assets.present() && !vita) {     // the middle of every answer is hidden; the splats have gaps further out
         int bare = 0, all = 0, text = 0;
         for (int y = 72; y < H; y += 4) for (int x = 0; x < W; x += 4) {
             uint32_t p = px[y * W + x];
@@ -316,7 +361,7 @@ int main(int argc, char** argv) {
     run(1);
     shot("18_fact");
     tap(900, 500);
-    if (original) { ui.draw(canvas); shot("18b_open"); tap(1777, 933); }
+    if (original) { frame(ui); shot("18b_open"); tap(1777, 933); }
     CHECK(!w.client.state().factOpen);
     w.command(29);
     run(1);
@@ -327,6 +372,113 @@ int main(int argc, char** argv) {
     shot("20_lost");
     CHECK(w.client.state().popup.open);
 
+    // The filter of every character changes the picture and leaves it opaque.
+    if (original) for (const char* avatar : {"cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"}) {
+        PhotoFilter filter(canvas, avatar);
+        std::vector<uint32_t> grey((size_t)Camera::kSize * Camera::kSize, 0x808080);
+        filter.apply(grey);
+        size_t changed = 0, clear = 0;
+        for (size_t i = 0; i < grey.size(); ++i) { changed += (grey[i] & 0xFFFFFF) != 0x808080; clear += grey[i] >> 24 != 255; }
+        CHECK(filter.present() && changed > grey.size() / 2 && !clear);
+    }
+    CHECK(!PhotoFilter(canvas, "nobody").present());
+
+    // A device with a camera: photo taken twice; the character instead of a photo; a camera that does not work.
+    for (int run = 0; run < 3; ++run) {
+        World v;
+        Port port{v.net};
+        Discovery search(port);
+        Host services;
+        Ui second(v.client, assets, search, services);
+        TestCamera camera;
+        camera.broken = run == 2;
+        PhotoBooth photos(&camera, v.client, second, canvas);
+        services.photos = &photos;
+        v.client.portrait = [&] { return photos.portrait(); };
+        auto step = [&](double seconds) {
+            for (double e = v.now + seconds; v.now < e;) { v.run(1 / 60.0); second.update(v.now); photos.update(v.now); gpu.blind = v.now < e; frame(second); }
+            gpu.blind = false;
+        };
+        auto save = [&](const char* name) {
+            FILE* f = fopen((std::string(argv[2]) + "/" + name + ".ppm").c_str(), "wb");
+            if (!f) return;
+            fprintf(f, "P6 %d %d 255\n", W, H);
+            for (uint32_t p : px) { uint8_t c[3] = {(uint8_t)p, (uint8_t)(p >> 8), (uint8_t)(p >> 16)}; fwrite(c, 1, 3, f); }
+            fclose(f);
+        };
+        auto push = [&](float x, float y) { second.down(1, x, y); second.up(1, x, y); };
+        auto choose = [&] {
+            v.client.selectAvatar("COWGIRL");
+            v.client.lockAvatar();
+            step(1);
+            const Json* r = v.server.last("KnowledgeIsPower.ClientRequestAvatarMessage");
+            if (r) v.server.send("KnowledgeIsPower.ServerAvatarRequestResponseMessage",
+                Json::object().set("RequestID", (*r)["RequestID"].asString()).set("AvatarID", "COWGIRL").set("Available", true));
+            step(0.5);
+        };
+        v.join();
+        v.command(31);
+        step(2);
+        v.client.submitName("Ewa");
+        step(0.1);
+        CHECK(!camera.on);              // never before its own screen
+        choose();
+        if (run == 2) {
+            CHECK(v.client.state().screen == Screen::ConfirmProfile && !v.client.camera && !camera.on);
+            second.back();              // without a camera the step before is the choice of the character
+            CHECK(v.client.state().screen == Screen::Avatar);
+            choose();
+        } else {
+            CHECK(v.client.state().screen == Screen::Portrait && camera.on && second.feed);
+            save("40_selfie");
+            const float shootX = original ? 1785.f : 1410.f, shootY = original ? 946.f : 955.f;
+            if (run == 0) {
+                push(shootX, shootY);
+                CHECK(!second.photo.empty() && !camera.on && v.client.state().screen == Screen::Portrait);
+                step(0.1);
+                save("41_flash");
+                step(1);
+                save("42_taken");
+                if (original) push(117, 963); else services.clearPhoto();       // once more
+                step(0.5);
+                CHECK(second.photo.empty() && camera.on && second.feed);
+                push(shootX, shootY);
+                step(0.6);
+                push(shootX, shootY);
+                step(1);
+                CHECK(v.client.state().screen == Screen::ConfirmProfile && !second.photo.empty() && !camera.on);
+                save("43_confirm");
+                second.back();
+                step(0.1);
+                CHECK(v.client.state().screen == Screen::Portrait && !second.photo.empty() && !camera.on);     // the photo is still there
+                push(shootX, shootY);
+                step(0.1);
+            } else {
+                push(original ? 1560.f : 510.f, original ? 450.f : 955.f);      // the character
+                step(0.2);
+                CHECK(v.client.state().screen == Screen::ConfirmProfile && second.photo.empty() && !camera.on);
+                second.back();
+                step(0.2);
+                CHECK(camera.on);
+                second.back();
+                step(0.2);
+                CHECK(v.client.state().screen == Screen::Avatar && !camera.on);
+                choose();
+                v.client.photoDone();
+                step(0.1);
+            }
+        }
+        CHECK(v.client.state().screen == Screen::ConfirmProfile && !camera.on);
+        v.client.confirmProfile();
+        step(3);
+        CHECK(v.server.images.size() == 1);
+        for (auto& i : v.server.images) {
+            const wire::Bytes& j = i.second;
+            CHECK(j.size() > 3000 && j.size() < 120000);
+            if (run == 0) if (FILE* f = fopen((std::string(argv[2]) + "/photo.jpg").c_str(), "wb")) { fwrite(j.data(), 1, j.size(), f); fclose(f); }
+        }
+    }
+
     // The rest of the states, with a console that is found by the search.
     if (original) {
         World v;
@@ -334,7 +486,7 @@ int main(int argc, char** argv) {
         found.names = {"PS4 w salonie"};
         Discovery search(found);
         Ui second(v.client, assets, search, host);
-        auto step = [&](double seconds) { for (double e = v.now + seconds; v.now < e;) { v.run(1 / 60.0); second.update(v.now); second.draw(canvas); } };
+        auto step = [&](double seconds) { for (double e = v.now + seconds; v.now < e;) { v.run(1 / 60.0); second.update(v.now); gpu.blind = v.now < e; frame(second); } gpu.blind = false; };
         auto save = [&](const char* name) {
             step(0.05);
             FILE* f = fopen((std::string(argv[2]) + "/" + name + ".ppm").c_str(), "wb");
@@ -391,6 +543,12 @@ int main(int argc, char** argv) {
     mixer.mix(audio.data(), 24000);
     for (int16_t a : audio) loud = std::max(loud, abs((int)a));
     CHECK(!assets.present() || loud > 500);
+    if (chip) {
+        printf("%d pictures made, at most %zu MB\n", gpu.created, gpu.most >> 20);
+        CHECK(gpu.most <= (48u << 20));
+        made.reset();
+        CHECK(gpu.textures.empty());
+    }
     printf("%d sounds, peak %d, %d checks, %d failures\n", soundsPlayed, loud, checks, failures);
     return failures != 0;
 }

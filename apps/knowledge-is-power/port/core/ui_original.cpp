@@ -81,7 +81,7 @@ void Ui::tick(Kind k, bool enabled) {
     touch(n.at("ConfirmButton"), k);
 }
 
-static const char* pictureOf(const std::string& avatar) {
+const char* pictureOf(const std::string& avatar) {
     for (auto& k : kCharacters) if (avatar == k.id) return k.picture;
     return nullptr;
 }
@@ -207,21 +207,26 @@ void Ui::originalProfile() {
     if (s.screen == Screen::ConfirmProfile) {
         Node& n = scene("confirm");
         rays(n);
-        // There is no camera, so the frame holds the portrait that the port sends to the console.
-        Node& photo = n.at("PhotoTexture");
-        photo.look.kind = Widget::Sprite;
-        photo.look.type = Widget::Simple;
-        photo.look.picture = "GUISharedNewAtlas:circle_550";
-        photo.tint({0.98f, 0.76f, 0.2f, 1});
+        // Without a photo the frame holds the portrait that the port sends to the console.
+        Node& frame = n.at("PhotoTexture");
+        if (!photo.empty()) showPhoto(frame);
+        else {
+            frame.look.kind = Widget::Sprite;
+            frame.look.type = Widget::Simple;
+            frame.look.picture = "GUISharedNewAtlas:circle_550";
+            frame.tint({0.98f, 0.76f, 0.2f, 1});
+        }
         if (const char* p = pictureOf(s.lockedAvatar)) {
             const std::string name = p;
             n.at("Avatar").look.picture = "plain_" + name;
             n.at("AvatarBg").look.picture = "avatar_" + name;
-            Node& face = photo.copyTo(*photo.parent);
-            face.look.kind = Widget::Texture;
-            face.look.picture = "plain_" + name;
-            face.look.w = 500; face.look.h = 746;
-            face.tint(kWhite);
+            if (photo.empty()) {
+                Node& face = frame.copyTo(*frame.parent);
+                face.look.kind = Widget::Texture;
+                face.look.picture = "plain_" + name;
+                face.look.w = 500; face.look.h = 746;
+                face.tint(kWhite);
+            }
         }
         n.at("NameLabel").say(s.name);
         touch(n.at("ConfirmButton"), Confirm);
@@ -266,6 +271,78 @@ void Ui::originalProfile() {
     topBar(t("AvatarSelectChooseCharacterInstruction"));
     backArrow(Back);
     tick(CharacterNext, !s.selectedAvatar.empty() && ok);
+}
+
+// The photo in a circle, mirrored like the picture the player posed for.
+void Ui::showPhoto(Node& n) {
+    n.look.kind = Widget::Texture;
+    n.look.type = Widget::Rounded;
+    n.look.radius = n.look.w / 2;
+    n.look.flip = 1;
+    n.look.mask.clear();
+    n.look.material = Material();
+    n.look.picture = photo;
+    n.tint(kWhite);
+}
+
+// Second stage of the original: the wheel makes room for a large round mirror, the round button takes the photo.
+void Ui::originalPortrait() {
+    const auto& s = client_.state();
+    Node& n = scene("avatar");
+    rays(n);
+    for (const char* part : {"EdgeTexture", "NamePanel", "Arrows", "PhotoTakenCharacterBlocker", "CharacterAnimationContainer"}) n.at(part).show(false);
+    n.at("PlainBackground").show(false);
+    const bool taken = !photo.empty();
+
+    Node& owner = n.at("CapturedPhotoOwner").show();
+    Node& mirror = owner.at("PhotoTexture");
+    if (taken) showPhoto(mirror);
+    else if (feed) { mirror.look = Widget(); mirror.look.kind = Widget::Texture; mirror.look.w = mirror.look.h = 1290; mirror.look.picture = kLivePicture; mirror.tint(kWhite); }
+    else {
+        mirror.look = Widget();
+        mirror.look.kind = Widget::Sprite;
+        mirror.look.w = mirror.look.h = 1290;
+        mirror.look.picture = "GUISharedNewAtlas:circle_550";
+        mirror.tint({0.1f, 0.31f, 0.49f, 1});
+    }
+    n.at("Flash").tint(kWhite).fade(std::clamp(1 - (float)(now_ - flash_) / 0.5f, 0.f, 1.f));
+
+    auto shape = [](Node& b, float size) {      // the original sizes these while it runs
+        for (const char* part : {"ButtonSprite", "Buttonsprite", "OverlaySprite"}) if (Node& p = b.at(part); p.exists()) p.look.w = p.look.h = size;
+    };
+    Node& shoot = n.at("CaptureConfirmButton").show(taken || feed).scale(1);
+    shape(shoot, 196);
+    if (Node& glitter = shoot.at("Glitter"); glitter.exists()) glitter.look.w = glitter.look.h = 236;
+    if (taken) {
+        shoot.at("IconSprite").look.picture = "GUISharedNewAtlas:icon_confirm_tick";
+        Node& again = n.at("CancelButton").show().scale(1);
+        shape(again, 186);
+        touch(again, Retake);
+    }
+    if (shoot.active) touch(shoot, taken ? PhotoNext : Shoot);
+
+    // The chosen character; a tap on it goes on without a photo.
+    if (const char* p = pictureOf(s.lockedAvatar)) {
+        Node& k = n.at("Characters/Mountaineer").copyTo(n.at("CharacterArea"));
+        k.place(640, 90).scale(1.15f);
+        k.at("Reserved").show(false);
+        k.at("Icon").look.picture = std::string("avatar_") + p;
+        k.at("GlitterSilhouette").look.picture = std::string("glitter_") + p;
+        k.at("OverlaySprite").show(false);
+        region(k.rect(), NoPhoto);
+        Node& note = stage_["avatar"].at("Characters/Mountaineer/Reserved").copyTo(n.at("CharacterArea"));
+        note.place(505, -330).show();
+        Node& bg = note.at("bg");
+        bg.look.w = 460; bg.look.h = 104;
+        bg.tint(kWhite);
+        Node& label = note.at("label");
+        label.look.w = 420; label.look.h = 90;
+        label.look.size = 38;
+        label.say(t("Port_NoPhoto")).tint({0.25f, 0.25f, 0.25f, 1});
+        region(note.at("bg").rect(), NoPhoto);
+    }
+    topBar(t("AvatarSelectTakeASelfieInstruction"));
+    backArrow(Back);
 }
 
 // --- questions --------------------------------------------------------------
@@ -753,6 +830,7 @@ void Ui::drawOriginal(ICanvas& c) {
     switch (s.screen) {
     case Screen::Initial: originalInitial(); break;
     case Screen::NameEntry: case Screen::Avatar: case Screen::ConfirmProfile: originalProfile(); break;
+    case Screen::Portrait: originalPortrait(); break;
     case Screen::Trivia: originalTrivia(c); drawBombs(c); break;
     case Screen::Guesstimate: originalGuess(); break;
     case Screen::Sorting: originalSorting(); break;

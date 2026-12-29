@@ -24,6 +24,7 @@ public:
     std::function<void(const std::string& guid, const wire::Bytes& data)> onImage;
     // Draws the player's portrait as a JPEG. The console waits until every player has one.
     std::function<wire::Bytes()> portrait;
+    bool camera = false;        // the player takes a photo after choosing a character
     void setCulture(const std::string& language) { device_.culture = language; }     // before connect()
     int factCount = 0;          // number of facts in the user's asset set
 
@@ -39,6 +40,7 @@ public:
     void submitName(const std::string& name);
     void selectAvatar(const std::string& id);
     void lockAvatar();
+    void photoDone();           // with a photo or without
     void profileBack();
     void confirmProfile();
 

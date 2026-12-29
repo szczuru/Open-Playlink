@@ -52,30 +52,54 @@ SoftCanvas::Image SoftCanvas::decode(const wire::Bytes& data) {
     return im;
 }
 
+SoftCanvas::Image SoftCanvas::open(const std::string& name) const {
+    wire::Bytes data;
+    Image im;
+    if (assets_.files().read(name, data)) im = decode(data);
+    // Without the user's picture gloop is a plain blob, so that it can still be seen and wiped.
+    if (!im.w && (name.find("/splat_") != std::string::npos || name.find("/bit_") != std::string::npos)) {
+        im.w = im.h = 128;
+        for (int y = 0; y < 128; ++y)
+            for (int x = 0; x < 128; ++x) {
+                float d = std::pow(std::fabs(x - 63.5f) / 64, 6.f) + std::pow(std::fabs(y - 63.5f) / 64, 6.f);
+                im.px.push_back((d < 0.9f ? 0xFFu : 0u) << 24 | (d < 0.6f ? 0xD8D8D8u : 0xB0B0B0u));
+            }
+    }
+    // Mask atlas: green marks the part to be tinted, red its highlights, black stays black.
+    if (name.find("TintMask") != std::string::npos)
+        for (uint32_t& p : im.px) {
+            unsigned v = std::min(255u, (p >> 8 & 255) * 3 / 4 + (p & 255) / 4);
+            p = (p & 0xFF000000u) | v << 16 | v << 8 | v;
+        }
+    return im;
+}
+
 const SoftCanvas::Image* SoftCanvas::load(const std::string& name) {
     auto it = images_.find(name);
     if (it == images_.end()) {
-        wire::Bytes data;
-        Image im;
-        if (assets_.files().read(name, data)) im = decode(data);
-        // Without the user's picture gloop is a plain blob, so that it can still be seen and wiped.
-        if (!im.w && (name.find("/splat_") != std::string::npos || name.find("/bit_") != std::string::npos)) {
-            im.w = im.h = 128;
-            for (int y = 0; y < 128; ++y)
-                for (int x = 0; x < 128; ++x) {
-                    float d = std::pow(std::fabs(x - 63.5f) / 64, 6.f) + std::pow(std::fabs(y - 63.5f) / 64, 6.f);
-                    im.px.push_back((d < 0.9f ? 0xFFu : 0u) << 24 | (d < 0.6f ? 0xD8D8D8u : 0xB0B0B0u));
-                }
-        }
-        // Mask atlas: green marks the part to be tinted, red its highlights, black stays black.
-        if (name.find("TintMask") != std::string::npos)
-            for (uint32_t& p : im.px) {
-                unsigned v = std::min(255u, (p >> 8 & 255) * 3 / 4 + (p & 255) / 4);
-                p = (p & 0xFF000000u) | v << 16 | v << 8 | v;
-            }
+        Image im = open(name);
+        im.id = ++imageId_;
         it = images_.emplace(name, std::move(im)).first;
     }
+    it->second.used = frame_;
     return it->second.w ? &it->second : nullptr;
+}
+
+void SoftCanvas::trim() {
+    ++frame_;
+    size_t total = 0;
+    for (auto& i : images_) total += i.second.px.size() * 4;
+    while (total > imageBudget) {
+        auto oldest = images_.end();
+        for (auto i = images_.begin(); i != images_.end(); ++i) {
+            // Portraits from the console cannot be loaded again, and the atlases are part of every screen.
+            if (i->second.px.empty() || i->first.compare(0, 6, "atlas/") == 0 || i->first.compare(0, 7, "player:") == 0 || frame_ - i->second.used < 60) continue;
+            if (oldest == images_.end() || i->second.used < oldest->second.used) oldest = i;
+        }
+        if (oldest == images_.end()) return;
+        total -= oldest->second.px.size() * 4;
+        images_.erase(oldest);
+    }
 }
 
 void SoftCanvas::preload() {
@@ -83,15 +107,54 @@ void SoftCanvas::preload() {
     load("tex/glitter.png");
 }
 
+void SoftCanvas::preload(const std::vector<std::string>& more) {
+    preload();
+    std::vector<Image> made(more.size());
+    std::atomic<size_t> next{0};
+    auto work = [&](int) { for (size_t i; (i = next.fetch_add(1)) < more.size();) if (!images_.count(more[i])) made[i] = open(more[i]); };
+    if (parallel) parallel(3, work); else work(0);
+    for (size_t i = 0; i < more.size(); ++i) {
+        if (!made[i].w) continue;
+        made[i].id = ++imageId_;
+        made[i].used = frame_;
+        images_.emplace(more[i], std::move(made[i]));
+    }
+}
+
 void SoftCanvas::putImage(const std::string& name, const wire::Bytes& encoded) {
-    images_[name] = decode(encoded);
+    Image& im = images_[name] = decode(encoded);
+    im.id = ++imageId_;
     stamps_.clear();
     sheets_.clear();
     sheetUse_.clear();
     sheetBytes_ = 0;
 }
 
-wire::Bytes SoftCanvas::jpeg(int size, const std::function<void(ICanvas&)>& draw) {
+void SoftCanvas::setPicture(const std::string& name, int w, int h, const std::vector<uint32_t>& px) {
+    Image& im = images_[name];
+    if (im.w != w || im.h != h) im.id = ++imageId_;
+    im.w = w; im.h = h;
+    im.px = px;
+    ++im.version;
+}
+
+const std::vector<uint32_t>* SoftCanvas::picture(const std::string& name, int& w, int& h) {
+    const Image* im = load(name);
+    if (!im) return nullptr;
+    w = im->w; h = im->h;
+    return &im->px;
+}
+
+bool SoftCanvas::live(const Widget& w, const Affine& m, Colour tint) {
+    if (w.kind != Widget::Texture || w.picture != kLivePicture) return false;
+    float x0, y0, x1, y1;
+    m.at(w.left(), w.bottom() + w.h, x0, y0);
+    m.at(w.left() + w.w, w.bottom(), x1, y1);
+    image(w.picture, {x0, y0, x1 - x0, y1 - y0}, tint);
+    return true;
+}
+
+wire::Bytes SoftCanvas::jpeg(int size, const std::function<void(ICanvas&)>& draw, int quality) {
     std::vector<uint32_t> px((size_t)size * size, 0xFF000000u);
     auto old = std::make_tuple(w_, h_, stride_, scale_, px_, cx1_, cy1_);
     w_ = h_ = stride_ = cx1_ = cy1_ = size;
@@ -103,7 +166,7 @@ wire::Bytes SoftCanvas::jpeg(int size, const std::function<void(ICanvas&)>& draw
     stbi_write_jpg_to_func([](void* to, void* data, int n) {
         auto* p = static_cast<uint8_t*>(data);
         static_cast<wire::Bytes*>(to)->insert(static_cast<wire::Bytes*>(to)->end(), p, p + n);
-    }, &out, size, size, 4, px.data(), 75);     // the quality of the original
+    }, &out, size, size, 4, px.data(), quality);
     return out;
 }
 
@@ -197,7 +260,7 @@ SoftCanvas::Stamp SoftCanvas::stamp(const Image& im, const Quad& q, Colour t, co
     s.h = std::max(0, std::min(h_, (int)std::ceil(*std::max_element(ys, ys + 4) * scale_)) - s.y);
     s.px.assign((size_t)s.w * s.h, 0);
     float aspect = std::hypot(q.ux, q.uy) / std::max(1e-3f, std::hypot(q.vx, q.vy));
-    for (int y = 0; y < s.h; ++y)
+    rows(s.h, s.w, [&](int from, int to) { for (int y = from; y < to; ++y)
         for (int x = 0; x < s.w; ++x) {
             float u, v, c[4];
             if (!q.locate((s.x + x + 0.5f) / scale_, (s.y + y + 0.5f) / scale_, u, v) || u < 0 || v < 0 || u >= 1 || v >= 1) continue;
@@ -214,7 +277,7 @@ SoftCanvas::Stamp SoftCanvas::stamp(const Image& im, const Quad& q, Colour t, co
                 }
             }
             s.px[(size_t)y * s.w + x] = (uint32_t)(c[3] * t.a) << 24 | (uint32_t)(c[2] * t.b) << 16 | (uint32_t)(c[1] * t.g) << 8 | (uint32_t)(c[0] * t.r);
-        }
+        } });
     measureRows(s);
     return s;
 }
@@ -445,30 +508,53 @@ static std::vector<unsigned> codepoints(const std::string& utf8) {
 }
 
 void SoftCanvas::text(Font f, const std::string& utf8, Rect box, float size, Colour c, Align align) {
+    setText(f, utf8, box, size, align, nullptr, c.a, &c);
+}
+
+void SoftCanvas::setText(Font f, const std::string& utf8, Rect box, float size, Align align, Stamp* out, float alpha, const Colour* ink) {
     std::vector<unsigned> s = codepoints(utf8);
     if (s.empty()) return;
     if (glyphs_.size() > 6000) glyphs_.clear();
     float bw = box.w * scale_, bh = box.h * scale_;
     int px = std::max(10, (int)(size * scale_));
     std::vector<Line> lines;
+    float widest;
     for (;; px = std::max(10, px * 9 / 10)) {
-        float widest = wrap(f, px, s, bw, lines);
+        widest = wrap(f, px, s, bw, lines);
         if ((widest <= bw && lines.size() * px * 1.1f <= bh) || px <= 10) break;
     }
-    float lh = px * 1.1f, y = box.y * scale_ + (bh - lh * lines.size()) / 2 + px * 0.82f;
-    unsigned r = byte(c.r), g = byte(c.g), b = byte(c.b), a = byte(c.a);
+    const float lh = px * 1.1f, left = out ? 0 : box.x * scale_;
+    float y = (out ? 0 : box.y * scale_) + (bh - lh * lines.size()) / 2 + px * 0.82f;
+    if (out) {
+        const float spare = align == Align::Centre ? std::min(0.f, (bw - widest) / 2) : 0;
+        out->x = (int)std::floor(spare) - px;
+        out->y = (int)std::floor(y - px * 0.82f) - px;
+        out->w = std::min(4096, (int)std::ceil(std::max(bw, widest)) + 2 * px + 2);
+        out->h = std::min(4096, (int)std::ceil(lh * lines.size()) + 2 * px + 2);
+        out->px.assign((size_t)out->w * out->h, 0);
+    }
+    const unsigned r = ink ? byte(ink->r) : 0, g = ink ? byte(ink->g) : 0, b = ink ? byte(ink->b) : 0, a = ink ? byte(ink->a) : 0;
+    const float holeX = out ? std::round(box.x * scale_) : 0, holeY = out ? std::round(box.y * scale_) : 0;
     for (auto& l : lines) {
-        float x = box.x * scale_ + (align == Align::Centre ? (bw - l.width) / 2 : 0);
+        float x = left + (align == Align::Centre ? (bw - l.width) / 2 : 0);
         for (size_t i = l.from; i < l.to; ++i) {
             const Glyph& q = glyph(f, px, s[i]);
             if (s[i] == kEatenChar) {
-                Rect hole{x / scale_, (y - px * 0.72f) / scale_, q.advance / scale_, px * 0.8f / scale_};
-                if (!sprite("concealHole_medium1", hole, {1, 1, 1, c.a})) round(hole, 100, {0.1f, 0.08f, 0.12f, 0.8f * c.a});
+                Rect hole{(x + holeX) / scale_, (y + holeY - px * 0.72f) / scale_, q.advance / scale_, px * 0.8f / scale_};
+                if (!sprite("concealHole_medium1", hole, {1, 1, 1, alpha})) round(hole, 100, {0.1f, 0.08f, 0.12f, 0.8f * alpha});
             }
             int ox = (int)std::lround(x) + q.x, oy = (int)std::lround(y) + q.y;
-            for (int j = std::max(0, -oy); j < q.h && oy + j < h_; ++j)
-                for (int k = std::max(0, -ox); k < q.w && ox + k < w_; ++k)
-                    if (unsigned v = q.a[(size_t)j * q.w + k]) blend(ox + k, oy + j, r, g, b, v * a / 255);
+            if (out) {
+                ox -= out->x; oy -= out->y;
+                for (int j = std::max(0, -oy); j < q.h && oy + j < out->h; ++j)
+                    for (int k = std::max(0, -ox); k < q.w && ox + k < out->w; ++k) {
+                        uint32_t& d = out->px[(size_t)(oy + j) * out->w + ox + k];
+                        d = std::max(d, (uint32_t)q.a[(size_t)j * q.w + k] << 24 | 0xFFFFFF);
+                    }
+            } else if (ink)
+                for (int j = std::max(0, -oy); j < q.h && oy + j < h_; ++j)
+                    for (int k = std::max(0, -ox); k < q.w && ox + k < w_; ++k)
+                        if (unsigned v = q.a[(size_t)j * q.w + k]) blend(ox + k, oy + j, r, g, b, v * a / 255);
             x += q.advance;
         }
         y += lh;
@@ -477,7 +563,6 @@ void SoftCanvas::text(Font f, const std::string& utf8, Rect box, float size, Col
 
 // --- widgets of the original screens ----------------------------------------
 
-constexpr size_t kSheetBudget = 64u << 20;
 
 void SoftCanvas::clip(const Rect* r) {
     cx0_ = r ? std::clamp((int)std::lround(r->x * scale_), 0, w_) : 0;
@@ -797,8 +882,38 @@ void SoftCanvas::rasteriseLabel(const Widget& w, const Affine& m, Colour t, Stam
         }
 }
 
+static void bounds(const Widget& w, const Affine& m, float scale, float& x0, float& y0, float& x1, float& y1) {
+    x0 = y0 = 1e9f; x1 = y1 = -1e9f;
+    for (int i = 0; i < 4; ++i) {
+        float x = w.left() + (i & 1) * w.w, y = w.bottom() + (i >> 1) * w.h, X = (m.a * x + m.c * y) * scale, Y = (m.b * x + m.d * y) * scale;
+        x0 = std::min(x0, X); x1 = std::max(x1, X); y0 = std::min(y0, Y); y1 = std::max(y1, Y);
+    }
+}
+
+bool SoftCanvas::huge(const Widget& w, const Affine& m) const {
+    float x0, y0, x1, y1;
+    bounds(w, m, scale_, x0, y0, x1, y1);
+    return x1 - x0 > w_ + 400 || y1 - y0 > h_ + 400;
+}
+
+void SoftCanvas::prepare(const Widget& w, const Affine& m, Colour t, Stamp& s, bool cut) {
+    float x0, y0, x1, y1;
+    bounds(w, m, scale_, x0, y0, x1, y1);
+    s.x = (int)std::floor(x0 + 0.01f); s.y = (int)std::floor(y0 + 0.01f);
+    s.w = (int)std::ceil(x1 - 0.01f) - s.x; s.h = (int)std::ceil(y1 - 0.01f) - s.y;
+    if (cut && huge(w, m)) {
+        const int offX = (int)std::lround(m.tx * scale_), offY = (int)std::lround(m.ty * scale_);
+        int r = std::min(s.x + s.w, w_ - offX), b = std::min(s.y + s.h, h_ - offY);
+        s.x = std::max(s.x, -offX); s.y = std::max(s.y, -offY);
+        s.w = std::max(0, r - s.x); s.h = std::max(0, b - s.y);
+    }
+    s.px.assign((size_t)std::max(0, s.w) * std::max(0, s.h), 0);
+    if (w.kind == Widget::Label) rasteriseLabel(w, m, t, s);
+    else rasterise(w, m, t, s);
+}
+
 void SoftCanvas::widget(const Widget& w, const Affine& m, Colour t) {
-    if (w.kind <= Widget::Area || t.a <= 0.003f || (w.kind == Widget::Label && w.text.empty())) return;
+    if (w.kind <= Widget::Area || t.a <= 0.003f || (w.kind == Widget::Label && w.text.empty()) || live(w, m, t)) return;
     if (w.kind == Widget::Texture && w.material.kind == Material::Rays && w.w * std::hypot(m.a, m.b) >= 1500 && rays(w, m, t)) return;
     char look[420];
     const Material& q = w.material;
@@ -813,31 +928,16 @@ void SoftCanvas::widget(const Widget& w, const Affine& m, Colour t) {
         key += look;
     }
     key += w.kind == Widget::Label ? w.text : w.picture + "|" + w.mask;
-    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-    for (int i = 0; i < 4; ++i) {
-        float x = w.left() + (i & 1) * w.w, y = w.bottom() + (i >> 1) * w.h, X = (m.a * x + m.c * y) * scale_, Y = (m.b * x + m.d * y) * scale_;
-        x0 = std::min(x0, X); x1 = std::max(x1, X); y0 = std::min(y0, Y); y1 = std::max(y1, Y);
-    }
     const int offX = (int)std::lround(m.tx * scale_), offY = (int)std::lround(m.ty * scale_);
     // Of a widget much larger than the screen only the visible part is made, for its present place.
-    const bool huge = x1 - x0 > w_ + 400 || y1 - y0 > h_ + 400;
-    if (huge) key += "@" + std::to_string(offX) + "," + std::to_string(offY);
+    if (huge(w, m)) key += "@" + std::to_string(offX) + "," + std::to_string(offY);
     auto it = sheets_.find(key);
     if (it == sheets_.end()) {
         Sheet s;
-        s.x = (int)std::floor(x0 + 0.01f); s.y = (int)std::floor(y0 + 0.01f);
-        s.w = (int)std::ceil(x1 - 0.01f) - s.x; s.h = (int)std::ceil(y1 - 0.01f) - s.y;
-        if (huge) {
-            int r = std::min(s.x + s.w, w_ - offX), b = std::min(s.y + s.h, h_ - offY);
-            s.x = std::max(s.x, -offX); s.y = std::max(s.y, -offY);
-            s.w = std::max(0, r - s.x); s.h = std::max(0, b - s.y);
-        }
-        s.px.assign((size_t)std::max(0, s.w) * std::max(0, s.h), 0);
-        if (w.kind == Widget::Label) rasteriseLabel(w, m, t, s);
-        else rasterise(w, m, t, s);
+        prepare(w, m, t, s);
         measureRows(s);
         const size_t bytes = s.px.size() * 4;
-        while (sheetBytes_ + bytes > kSheetBudget && !sheetUse_.empty()) {
+        while (sheetBytes_ + bytes > sheetBudget && !sheetUse_.empty()) {
             auto old = sheets_.find(sheetUse_.back());
             sheetBytes_ -= old->second.px.size() * 4;
             sheets_.erase(old);

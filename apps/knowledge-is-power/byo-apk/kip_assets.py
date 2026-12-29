@@ -2,6 +2,7 @@
 """BYO-APK: przygotowuje assety portu z legalnie posiadanego APK użytkownika.
 
   python kip_assets.py verify  gra.apk
+  python kip_assets.py build   gra.apk --program kip.vpk --target vita --out gotowe.vpk
   python kip_assets.py extract gra.apk --out KATALOG [--target switch|vita|ios] [--nro kip.nro]
 
 Narzędzie nie zawiera żadnych assetów i nie używa sieci.
@@ -35,6 +36,11 @@ TEXTURES.update({"glitter_" + a: "controlledimages/avatars/avatarglitteroutline_
 SCENE_TEXTURES = {"splat_%d" % i: "PaintSplat%02d" % i for i in range(1, 5)}
 SCENE_TEXTURES.update({"bit_%d" % i: "PaintBit%02d" % i for i in (1, 2, 4)})
 SCENE_TEXTURES.update({"glitter": "Glitter_Combo4", "mask_target": "powerPlayTargetCircleMask", "explosion": "Explosion"})
+# The look of the photo for every character: a table of colours, a darker or coloured rim, and snow for the mountaineer.
+SCENE_TEXTURES.update({"filter_" + a: "LUT_" + n for a, n in (
+    ("cowgirl", "Cowgirl"), ("hotdog", "HotDog"), ("mountaineer", "Mountaineer"), ("princess", "Princess"),
+    ("scientist", "Scientist"), ("skulllady", "Lover"), ("spaceman", "Spaceman"), ("wizard", "Wizard"))})
+SCENE_TEXTURES.update({"filter_rim": "VignetteMask", "filter_snow": "Mountaineer_SnowCircleSettled"})
 SCENE_TEXTURES.update({"freeze_%d" % i: "Freeze%d" % i for i in range(1, 6)})
 # Kanał czerwony tekstury pęknięć mówi, przy którym stuknięciu widać daną rysę (cztery poziomy).
 CRACK_LEVELS = (84, 139, 214, 255)
@@ -45,6 +51,7 @@ LANGUAGES = ("ar cs da de el en en-us es es-mx fi fr fr-ca hu it nl no pl pt pt-
 SOUNDS = """START_BUTTON_HELD START_BUTTON_FULL POWER_PLAY_BOMB_TRIGGERED POWER_PLAY_FREEZE_CRACK
 GUESSTIMATE_CONFIRM GUESSTIMATE_SLIDER_MOVE POWER_PLAY_PAINT_WIPE INITIAL_LOGO_APPEAR JOIN_PS4_BUTTON_CLICKED
 PROFILE_NAME_SELECTED PROFILE_NAME_TO_CHAR_SELECT PROFILE_CHARACTER_RESERVED PROFILE_AVATAR_TO_CONFIRM
+PROFILE_PHOTO_AREA_TRANSITION TAKE_PHOTO MISC_CAMERA_BUTTONS
 AVATAR_SELECT CONFIRM_BUTTON_CLICKED PROFILE_CONFIRM_OUTRO GENERIC_BUTTON_CLICKED BACK_BUTTON_CLICKED
 CONTINUE_BUTTON_ARRIVE CONTINUE_BUTTON_SELECT CATEGORY_SELECT_APPEAR CHOOSE_CATEGORY_SELECT POWER_PICK_APPEAR
 VETO_BUTTON_CLICKED POWER_PLAY_SELECT_SLOT_SELECT POWER_PLAY_SELECT_TARGET POWER_PLAY_CONFIRM_TARGET ANSWER_SELECT
@@ -166,8 +173,11 @@ def program_with_icon(apk_path, program):
         return nro.with_icon(program, nro.jpeg(z.read(ICON)))
 
 
-def build(apk_path, target, program=None, progress=None):
-    """Everything for the memory card as one ZIP (bytes). Used by the web page."""
+def build(apk_path, target, program, progress=None):
+    """The finished package (bytes) with the program and the assets: a ZIP for the
+    SD card of the Switch or a VPK for the Vita. Used by the web page."""
+    if target not in ("switch", "vita"):
+        raise ValueError("brak portu na to urządzenie: " + target)
     info = apkverify.verify(apk_path)
     if not info["known"]:
         raise apkverify.ApkError("Nieznane wydanie aplikacji: %s" % info["versionName"])
@@ -176,14 +186,19 @@ def build(apk_path, target, program=None, progress=None):
         entries.append(entry)
         if progress:
             progress(len(entries))
+    manifest = manifest_of(entries, target, info)
+    if target == "vita":
+        import vpk
+        with zipfile.ZipFile(apk_path) as z:
+            icon = z.read(ICON)
+        return vpk.pack(program, icon, [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)])
     root = TARGETS[target]
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:     # pictures and sounds are compressed already
-        if program:
-            z.writestr(root + ".nro", program_with_icon(apk_path, program))
+        z.writestr(root + ".nro", program_with_icon(apk_path, program))
         for rel, data, _ in entries:
             z.writestr(root + "/" + rel, data)
-        z.writestr(root + "/manifest.json", manifest_of(entries, target, info))
+        z.writestr(root + "/manifest.json", manifest)
     return out.getvalue()
 
 
@@ -241,12 +256,24 @@ def main():
     x.add_argument("--nro", help="program na Switcha; zostanie zapisany obok assetów z ikoną z APK")
     x.add_argument("--allow-unknown-version", action="store_true",
                    help="przyjmij inne wydanie z prawidłowym podpisem wydawcy")
+    b = sub.add_parser("build", help="złóż gotową paczkę: program, ikona i assety w jednym pliku")
+    b.add_argument("apk")
+    b.add_argument("--program", required=True, help="zbudowany kip.nro albo kip.vpk")
+    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch) albo VPK (Vita)")
+    b.add_argument("--target", choices=["switch", "vita"], default="switch")
     args = ap.parse_args()
     try:
         info = apkverify.verify(args.apk)
         describe(info)
         if args.command == "extract":
             extract(args, info)
+        elif args.command == "build":
+            with open(args.program, "rb") as f:
+                program = f.read()
+            package = build(args.apk, args.target, program)
+            with open(args.out, "wb") as f:
+                f.write(package)
+            print("Zapisano %s (%.1f MB)" % (args.out, len(package) / 1e6))
     except (apkverify.ApkError, OSError) as e:
         print("Błąd: %s" % e, file=sys.stderr)
         return 1

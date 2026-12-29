@@ -11,6 +11,7 @@ build/
 *.nro
 *.nacp
 *.elf
+*.vpk
 *.map
 /_site/
 __pycache__/

@@ -13,9 +13,13 @@ struct IHost {      // services of the platform
     virtual ~IHost() = default;
     // Shows the system keyboard; answers through Ui::entered(). An empty answer means cancelled.
     virtual void requestText(const std::string& title, const std::string& initial, int maxLength, bool address) = 0;
+    virtual void takePhoto() {}
+    virtual void clearPhoto() {}
     virtual void quit() = 0;
     virtual void setLanguage(const std::string& code) = 0;      // reloads the texts and remembers the choice
 };
+
+const char* pictureOf(const std::string& avatar);      // its name in the file names, or null
 
 class Ui {
 public:
@@ -23,7 +27,7 @@ public:
 
     void update(double now);
     void draw(ICanvas& c);
-    void drawOwnPortrait(ICanvas& c, float size);    // stands in for the photo of the original
+    void drawOwnPortrait(ICanvas& c, float size);    // the photo, or a character that stands in for it
 
     // Any number of fingers; positions on the 1920 x 1080 canvas.
     void down(int finger, float x, float y);
@@ -34,6 +38,8 @@ public:
     void entered(const std::string& text);
     void askLanguage() { languageMenu_ = true; }
     bool muted = false;
+    std::string photo;              // name of the picture the player took; empty = none
+    bool feed = false;              // the camera is sending pictures
     std::string lastAddress;        // offered when typing an address; updated after each entry
 
 private:
@@ -41,7 +47,7 @@ private:
         None, Join, EnterIp, CancelJoin, PopupClose, EditName, NameNext, Character, CharacterNext, Back, Confirm,
         Continue, Start, Fact, AnswerButton, BombTouch, Slider, GuessConfirm, SortCard, LinkCard, CategoryDoor,
         AbilityCard, AbilityBack, Target, AbilityConfirm, PowerPick, MenuLeave, MenuExit, MenuCancel, Shield, Wipe, Language, LanguageMenu,
-        OpenConsoles, OpenHelp, OpenAddress, AddressConnect, PageBack, OpenMenu, Reconnect, Unroll, Wheel, Mute,
+        OpenConsoles, OpenHelp, OpenAddress, AddressConnect, PageBack, OpenMenu, Reconnect, Unroll, Wheel, Mute, Shoot, Retake, PhotoNext, NoPhoto,
     };
     struct Region { Rect r; Kind kind; int index; };
     struct Finger { Kind kind; int index; Rect r; float x0, y0, x, y, frameX = 0, speed = 0; };
@@ -59,6 +65,7 @@ private:
 
     void drawInitial(ICanvas& c);
     void drawProfile(ICanvas& c);
+    void drawPortrait(ICanvas& c);
     void drawLanguages(ICanvas& c);
     void drawTrivia(ICanvas& c);
     void drawIce(ICanvas& c, int answer, Rect r, const std::function<void(Colour ink, float down)>& write);
@@ -88,6 +95,8 @@ private:
     void originalInitial();
     void originalLanguages();
     void originalProfile();
+    void originalPortrait();
+    void showPhoto(Node& photo);
     void originalTrivia(ICanvas& c);
     void originalGuess();
     void originalSorting();
@@ -121,6 +130,7 @@ private:
     float wheel_ = 0;                       // turn of the characters, degrees
     float sortX_ = 0, sortFrom_ = 0;        // token of the sorting question on its way back; where it was let go
     double sortDone_ = -10;
+    double flash_ = -10;                    // when the photo was taken
     Rect slider_;
     std::string notice_;
     double noticeUntil_ = 0;

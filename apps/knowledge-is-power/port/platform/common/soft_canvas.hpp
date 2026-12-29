@@ -17,16 +17,26 @@ public:
     ~SoftCanvas() override;
 
     void loadFonts();                                           // after Assets::load
+    virtual void preload(const std::vector<std::string>& more);     // these too, on several cores
     void preload();                                             // unpacks the atlases, so that no screen has to wait for them
+    // Forgets pictures that were not used lately while there are more than imageBudget bytes of them.
+    // Call between frames.
+    virtual void trim();
+    virtual void finish() {}                                    // the picture is complete
+    size_t imageBudget = SIZE_MAX, sheetBudget = 64u << 20;     // bytes; for platforms with little memory
     void addFallbackFont(const uint8_t* data, size_t size);     // data must stay alive
     void setTarget(uint32_t* pixels, int stride) { px_ = pixels; stride_ = stride; }    // stride in pixels
-    void putImage(const std::string& name, const wire::Bytes& encoded);                 // e.g. portraits from the console
+    virtual void putImage(const std::string& name, const wire::Bytes& encoded);                 // e.g. portraits from the console
 
     // Runs work(0..parts-1), if possible on several cores; set by the platform.
     std::function<void(int parts, const std::function<void(int)>& work)> parallel;
 
     // Draws a square picture off screen and returns it as a JPEG.
-    wire::Bytes jpeg(int size, const std::function<void(ICanvas&)>& draw);
+    virtual wire::Bytes jpeg(int size, const std::function<void(ICanvas&)>& draw, int quality = 75);        // 75 is that of the original
+    // A picture made by the port. Under the same name and size it replaces the last one, which only kLivePicture may do often.
+    void setPicture(const std::string& name, int w, int h, const std::vector<uint32_t>& px);
+    const std::vector<uint32_t>* picture(const std::string& name, int& w, int& h);     // its pixels, or null
+    void dropPicture(const std::string& name) { images_.erase(name); }
 
     void clear(Colour c) override;
     void round(Rect r, float radius, Colour c) override;
@@ -38,8 +48,8 @@ public:
     void widget(const Widget& w, const Affine& m, Colour tint) override;
     void clip(const Rect* r) override;
 
-private:
-    struct Image { int w = 0, h = 0; std::vector<uint32_t> px; };
+protected:
+    struct Image { int w = 0, h = 0; std::vector<uint32_t> px; unsigned used = 0, id = 0, version = 0; };
     struct Span { int from, solidFrom, solidTo, to; };      // visible part of a row and its longest opaque run
     struct Stamp { int x = 0, y = 0, w = 0, h = 0; std::vector<uint32_t> px; std::vector<Span> rows; };    // a placed picture in screen pixels
     struct Face { wire::Bytes data; std::unique_ptr<stbtt_fontinfo> info; };
@@ -50,14 +60,22 @@ private:
 
     const Image* load(const std::string& name);
     static Image decode(const wire::Bytes& data);
+    Image open(const std::string& name) const;
     Stamp stamp(const Image& im, const Quad& q, Colour tint, const Image* face) const;
-    void blit(const Image& im, float sx, float sy, float sw, float sh, Rect r, Colour tint);
+    virtual void blit(const Image& im, float sx, float sy, float sw, float sh, Rect r, Colour tint);
     void blend(int x, int y, unsigned r, unsigned g, unsigned b, unsigned a);
     bool addFace(Face& f, const uint8_t* data, size_t size);
     const Glyph& glyph(Font f, int px, unsigned cp, bool em = false);
     float wrap(Font f, int px, const std::vector<unsigned>& s, float width, std::vector<Line>& out, bool em = false);
 
     void rows(int count, int width, const std::function<void(int from, int to)>& work) const;
+    // Sets the text into a white picture relative to the corner of the box, or without one into the canvas.
+    // The holes of eaten letters always go to the canvas.
+    void setText(Font f, const std::string& s, Rect box, float size, Align a, Stamp* out, float alpha, const Colour* ink = nullptr);
+    bool live(const Widget& w, const Affine& m, Colour tint);      // draws kLivePicture
+    bool huge(const Widget& w, const Affine& m) const;
+    // The picture of a widget relative to its origin; of a huge one only the part on the screen, if `cut`.
+    void prepare(const Widget& w, const Affine& m, Colour tint, Stamp& out, bool cut = true);
     void rasterise(const Widget& w, const Affine& m, Colour tint, Stamp& out);
     void rasteriseLabel(const Widget& w, const Affine& m, Colour tint, Stamp& out);
     bool rays(const Widget& w, const Affine& m, Colour tint);
@@ -68,6 +86,7 @@ private:
     float scale_;
     uint32_t* px_ = nullptr;
     std::map<std::string, Image> images_;
+    unsigned frame_ = 0, imageId_ = 0;
     std::map<std::string, Stamp> stamps_;
     std::unordered_map<std::string, Sheet> sheets_;
     std::list<std::string> sheetUse_;       // most recent first
