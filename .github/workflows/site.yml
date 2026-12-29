@@ -59,7 +59,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4
@@ -71,7 +71,7 @@ jobs:
 
   # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.
   ios-simulator:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
