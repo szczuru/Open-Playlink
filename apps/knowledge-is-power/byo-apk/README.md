@@ -12,7 +12,7 @@ python kip_assets.py verify  gra.apk
 python kip_assets.py extract gra.apk --out KATALOG --target switch --nro kip.nro
 ```
 
-Gotową paczkę w jednym pliku (ZIP na Switcha, VPK na Vitę) składa `build`:
+Gotową paczkę w jednym pliku (ZIP na Switcha, VPK na Vitę, IPA na iOS) składa `build`:
 
 ```
 python kip_assets.py build gra.apk --target vita --program kip.vpk --out gotowe.vpk
@@ -39,7 +39,7 @@ Podpis dowodzi, że plik jest **oryginalny i niezmieniony**. Nie dowodzi, skąd 
 
 ## Co powstaje
 
-173 pliki, ok. 17 MB: atlasy, układ ekranów (`ui.json`), awatary, drzwi, lód, farba, logo, 2 czcionki, teksty w 22 językach, ciekawostki i efekty dźwiękowe. `manifest.json` zawiera skrót każdego pliku. Dźwięk jest przepakowywany z FSB5 do Ogg bez ponownej kompresji.
+186 plików, ok. 17 MB: atlasy, układ ekranów (`ui.json`), awatary, drzwi, lód, farba, logo, 2 czcionki, teksty w 22 językach, ciekawostki i efekty dźwiękowe. `manifest.json` zawiera skrót każdego pliku. Dźwięk jest przepakowywany z FSB5 do Ogg bez ponownej kompresji.
 
 Narzędzie odmawia zapisu do `port/` i `byo-apk/` oraz do niepustego katalogu, którego samo nie utworzyło. Wygenerowanych plików nie publikuj.
 

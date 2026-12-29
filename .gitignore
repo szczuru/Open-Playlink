@@ -12,6 +12,8 @@ build/
 *.nacp
 *.elf
 *.vpk
+*.ipa
+build-*/
 *.map
 /_site/
 __pycache__/

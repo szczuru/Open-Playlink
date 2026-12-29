@@ -1,5 +1,6 @@
 // Host tests: wire formats, transport under packet loss, and a full session against a scripted console.
 #include "scripted_console.hpp"
+#include <map>
 #include <cmath>
 #include "../core/discovery.hpp"
 #include "../core/redaction.hpp"
@@ -80,6 +81,40 @@ static void testRules() {
     Console c{};
     CHECK(Discovery::parseReply("HTTP/1.1 200 Ok\nhost-id:1\nhost-type:PS4\nhost-name:Salon\nrunning-app-name:KIP: Decades\n", c));
     CHECK(c.awake && c.name == "Salon" && c.app == "KIP: Decades");
+}
+
+// iOS lets an app ask single addresses only: every one of the network must get its turn.
+static void testSweep() {
+    struct Net : IUdp {
+        std::map<uint32_t, int> asked;
+        uint32_t answer = 0;
+        bool open(int) override { return true; }
+        void close() override {}
+        bool sendTo(uint32_t ip, int, const uint8_t*, int) override { ++asked[ip]; if (ip == 0xC0A80132) answer = ip; return true; }
+        int receive(uint8_t* to, int, uint32_t& ip) override {
+            if (!answer) return 0;
+            static const char reply[] = "HTTP/1.1 200 Ok\nhost-name:Salon\n";
+            ip = answer; answer = 0;
+            memcpy(to, reply, sizeof reply - 1);
+            return sizeof reply - 1;
+        }
+    } net;
+    Discovery d(net);
+    d.sweep(0xC0A80107, 0xFFFFFF00);
+    d.start();
+    double now = 0;
+    for (int i = 0; i < 127; ++i) { d.sweep(0xC0A80107, 0xFFFFFF00); d.tick(now += 1 / 60.); }
+    CHECK(net.asked.size() == 254 && !net.asked.count(0xC0A80107) && !net.asked.count(0xC0A80100) && !net.asked.count(0xC0A801FF));
+    CHECK(net.asked.count(0xC0A80101) && net.asked.count(0xC0A801FE) && net.asked.count(0xFFFFFFFF));
+    for (int i = 0; i < 600; ++i) { d.tick(now += 1 / 60.); if (i > 60) CHECK(d.consoles().size() == 1); }
+    net.asked.clear();
+    d.sweep(0x0A000107, 0xFFFF0000);        // a large network: the 254 addresses around this device
+    for (int i = 0; i < 127; ++i) d.tick(now += 1 / 60.);
+    CHECK(net.asked.count(0x0A000101) && net.asked.count(0x0A0001FE) && !net.asked.count(0x0A000201));
+    net.asked.clear();
+    d.sweep(0, 0);                          // no Wi-Fi
+    for (int i = 0; i < 30; ++i) d.tick(now += 1 / 60.);
+    CHECK(net.asked.size() <= 2);
 }
 
 static void testSession(int loss) {
@@ -344,6 +379,7 @@ int main() {
     testJson();
     testRules();
     testRefusal();
+    testSweep();
     testSession(0);
     testSession(20);
     printf("%d checks, %d failures\n", checks, failures);

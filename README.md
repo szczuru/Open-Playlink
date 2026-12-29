@@ -12,7 +12,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 | Aplikacja | Switch | PS Vita | iOS | New 3DS |
 |---|---|---|---|---|
-| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | w planach | w planach |
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | w planach |
 
 ## Bez plików z gier
 

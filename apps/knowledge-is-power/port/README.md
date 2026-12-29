@@ -1,6 +1,6 @@
 # Port kontrolera „Wiedza to Potęga”
 
-Nieoficjalny kontroler do gry na PS4, napisany od nowa w C++17. Buduje się na Nintendo Switch i PS Vita (homebrew). Kod nie zawiera assetów gry; przygotowuje je [`byo-apk`](../byo-apk/README.md) z APK użytkownika. Bez nich aplikacja działa na prostych kształtach i czcionce systemowej.
+Nieoficjalny kontroler do gry na PS4, napisany od nowa w C++17. Buduje się na Nintendo Switch, PS Vita (homebrew) i iOS (sideload). Kod nie zawiera assetów gry; przygotowuje je [`byo-apk`](../byo-apk/README.md) z APK użytkownika. Bez nich aplikacja działa na prostych kształtach i czcionce systemowej.
 
 ## Budowanie na Switcha
 
@@ -46,6 +46,24 @@ Zwykłe, rozciągane i brokatowe obrazki `GpuCanvas::direct` daje układowi graf
 
 Co 600 klatek do `log.txt` trafia czas procesora na klatkę i liczba klatek na sekundę.
 
+## Budowanie na iOS
+
+Wymagany Mac z Xcode; bez niego IPA buduje GitHub Actions (artefakt `knowledge-is-power-ios`).
+
+```
+cd apps/knowledge-is-power/port/platform/ios
+make                            # kip.ipa na urządzenie, bez podpisu
+make SDK=iphonesimulator app    # aplikacja do symulatora
+```
+
+`kip.ipa` nie ma zasobów, ikony ani podpisu. Gotowy pakiet składa strona albo `kip_assets.py build … --target ios --program kip.ipa`, a podpisuje go program do sideloadu (np. Sideloadly, AltStore, SideStore). Działa od iOS i iPadOS 14.
+
+- **Obraz:** `GpuCanvas` na Metalu (`ios_gpu.h`), 16:9 na środku ekranu.
+- **Wyszukiwanie PS4:** rozgłaszanie UDP wymaga na iOS uprawnienia od Apple, którego nie da się uzyskać przy sideloadzie. `Discovery::sweep` pyta więc po kolei każdy adres sieci Wi-Fi (ok. 2 sekund na całą). Potrzebna jest zgoda na dostęp do sieci lokalnej.
+- **Aplikacja w tle:** iOS daje jej ok. 30 sekund, w których sesja z grą trwa dalej. Potem system ją usypia i trzeba połączyć się ponownie.
+- **Zdjęcie:** przednia kamera z filtrem postaci, tak jak na Vicie.
+- **Dane:** ustawienia i `log.txt` są w aplikacji Pliki, w katalogu programu.
+
 ## Usypianie i Wi-Fi
 
 Dopóki trwa połączenie z grą, port nie pozwala konsoli zasnąć ani przygasić ekranu, bo uśpienie wyłącza Wi-Fi. W menu działają zwykłe ustawienia konsoli. Na Switchu Wi-Fi ma w tym czasie pierwszeństwo przed Bluetooth.
@@ -60,7 +78,7 @@ Dopóki trwa połączenie z grą, port nie pozwala konsoli zasnąć ani przygasi
 | `core/discovery` | wyszukiwanie PS4 w sieci |
 | `core/ui`, `assets` | ekrany i wczytywanie przygotowanych assetów |
 | `platform/common` | `App` (sesja, ustawienia, log, kursor), renderer programowy (`SoftCanvas`) i dla układu graficznego (`GpuCanvas`), mikser, gniazda BSD, pliki |
-| `platform/switch`, `platform/vita` | wejście, klawiatura systemowa, dźwięk, obraz, usypianie |
+| `platform/switch`, `platform/vita`, `platform/ios` | wejście, klawiatura systemowa, dźwięk, obraz, usypianie |
 | `third_party` | `stb_image`, `stb_image_write`, `stb_truetype`, `stb_vorbis` (domena publiczna / MIT) |
 
 `core/` nie zna żadnej platformy i nie blokuje: wystarczy wołać `Client::tick(czas)` co klatkę.
@@ -68,10 +86,6 @@ Dopóki trwa połączenie z grą, port nie pozwala konsoli zasnąć ani przygasi
 ## Kolejne platformy
 
 Trzeba utworzyć `App` i dostarczyć: pętlę główną, bufor RGBA albo `Gpu` (rysowanie trójkątów z teksturą), dotyk (`Pointer`), klawiaturę (`App::textWanted`), wyjście dźwięku dla `Mixer::mix` (48 kHz stereo) i blokadę usypiania. Przy małej pamięci ustaw `SoftCanvas::imageBudget`.
-
-- **iOS:** `BsdUdp` powinien działać bez zmian. Od iOS 14 potrzebny jest opis `NSLocalNetworkUsageDescription`, a rozgłaszanie UDP (wyszukiwanie PS4) wymaga uprawnienia multicast od Apple; bez niego zostaje ręczne wpisanie IP.
-
-Backend iOS nie jest jeszcze napisany.
 
 ## Testy na komputerze
 
@@ -88,7 +102,7 @@ c++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/{soft_canvas,gpu
 
 ## Czego nie ma
 
-- Tryb Pass & Play (Quick Quiz), efekty kamery (rekwizyty na twarzy), intro. Zdjęcie gracza jest tylko na Vicie.
+- Tryb Pass & Play (Quick Quiz), efekty kamery (rekwizyty na twarzy), intro. Zdjęcia gracza nie ma na Switchu.
 - Ilustracje i skale w pytaniach na szacowanie (`GUQData`); jest zwykły suwak.
 - Animacje przejść między ekranami. Układ i grafiki ekranów pochodzą z APK (`ui.json`, rysuje je `core/ui_original.cpp`); bez tego pliku port pokazuje prosty układ zastępczy z `core/ui.cpp`.
 - Pozycje menu „Zobacz intro”, „Więcej informacji” i „Ustawienia prywatności”. Na miejscu dwóch pierwszych są wybór języka i zamknięcie aplikacji.

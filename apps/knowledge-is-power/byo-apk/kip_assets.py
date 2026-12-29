@@ -175,8 +175,8 @@ def program_with_icon(apk_path, program):
 
 def build(apk_path, target, program, progress=None):
     """The finished package (bytes) with the program and the assets: a ZIP for the
-    SD card of the Switch or a VPK for the Vita. Used by the web page."""
-    if target not in ("switch", "vita"):
+    SD card of the Switch, a VPK for the Vita or an IPA for iOS. Used by the web page."""
+    if target not in TARGETS:
         raise ValueError("brak portu na to urządzenie: " + target)
     info = apkverify.verify(apk_path)
     if not info["known"]:
@@ -187,11 +187,12 @@ def build(apk_path, target, program, progress=None):
         if progress:
             progress(len(entries))
     manifest = manifest_of(entries, target, info)
-    if target == "vita":
+    if target != "switch":
+        import ipa
         import vpk
         with zipfile.ZipFile(apk_path) as z:
             icon = z.read(ICON)
-        return vpk.pack(program, icon, [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)])
+        return (vpk if target == "vita" else ipa).pack(program, icon, [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)])
     root = TARGETS[target]
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:     # pictures and sounds are compressed already
@@ -258,9 +259,9 @@ def main():
                    help="przyjmij inne wydanie z prawidłowym podpisem wydawcy")
     b = sub.add_parser("build", help="złóż gotową paczkę: program, ikona i assety w jednym pliku")
     b.add_argument("apk")
-    b.add_argument("--program", required=True, help="zbudowany kip.nro albo kip.vpk")
-    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch) albo VPK (Vita)")
-    b.add_argument("--target", choices=["switch", "vita"], default="switch")
+    b.add_argument("--program", required=True, help="zbudowany kip.nro, kip.vpk albo kip.ipa")
+    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch), VPK (Vita) albo IPA (iOS)")
+    b.add_argument("--target", choices=sorted(TARGETS), default="switch")
     args = ap.parse_args()
     try:
         info = apkverify.verify(args.apk)

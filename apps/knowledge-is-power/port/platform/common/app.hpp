@@ -47,6 +47,7 @@ public:
     ~App() override;
 
     void update(double now);
+    void wake() { discovery.stop(); }       // after a suspension, which may have closed the sockets; the screens start it again
     void preload();                         // everything the screens need, for slow processors with enough memory
     void draw(uint32_t* pixels, int stride);    // stride in pixels; with a Gpu there are none
     bool playing() const { return link.status() == ConnectionStatus::Connected; }

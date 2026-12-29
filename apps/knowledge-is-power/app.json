@@ -19,7 +19,11 @@
       "output": "vpk",
       "status": "ready"
     },
-    "ios": null,
+    "ios": {
+      "runtime": "port/platform/ios/kip.ipa",
+      "output": "ipa",
+      "status": "untested"
+    },
     "new3ds": null
   }
 }

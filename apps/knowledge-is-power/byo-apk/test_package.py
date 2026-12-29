@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test pakowania na Switcha i Vitę, bez APK: python test_package.py [plik.nro]"""
+"""Test pakowania na Switcha, Vitę i iOS, bez APK: python test_package.py [plik.nro]"""
 import io
 import struct
 import sys
@@ -7,6 +7,7 @@ import zipfile
 
 from PIL import Image
 
+import ipa
 import nro
 import vpk
 
@@ -16,6 +17,13 @@ def parts(data):
     magic, _, *v = nro.HEADER.unpack_from(data, end)
     assert magic == b"ASET"
     return data[:end], [data[end + v[i]:end + v[i] + v[i + 1]] for i in (0, 2, 4)]
+
+
+def png_zip():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        z.writestr("a.txt", b"a")
+    return out.getvalue()
 
 
 def main():
@@ -50,6 +58,26 @@ def main():
         picture = Image.open(io.BytesIO(made.read("sce_sys/" + name)))
         assert (picture.size, picture.mode) == (size, "P"), name
     print("pakiet VPK: OK")
+
+    base, app = io.BytesIO(), "Payload/KnowledgeIsPower.app/"
+    with zipfile.ZipFile(base, "w") as z:
+        program = zipfile.ZipInfo(app + "KnowledgeIsPower")
+        program.create_system, program.external_attr = 3, 0o100755 << 16
+        z.writestr(program, b"program")
+        z.writestr(app + "Info.plist", b"plist")
+    made = zipfile.ZipFile(io.BytesIO(ipa.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a")])))
+    assert made.testzip() is None and len(set(made.namelist())) == len(made.namelist()) == 7
+    assert made.getinfo(app + "KnowledgeIsPower").external_attr >> 16 == 0o100755
+    assert made.read(app + "KnowledgeIsPower") == b"program" and made.read(app + "kip/tex/a.png") == b"a"
+    for name, size in ipa.ICONS.items():
+        picture = Image.open(io.BytesIO(made.read(app + name)))
+        assert (picture.size, picture.mode) == ((size, size), "RGB"), name
+    try:
+        ipa.pack(png_zip(), png.getvalue(), [])
+        raise AssertionError("przyjęto plik bez aplikacji")
+    except ValueError:
+        pass
+    print("pakiet IPA: OK")
 
 
 if __name__ == "__main__":

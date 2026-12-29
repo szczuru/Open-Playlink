@@ -1,0 +1,2 @@
+NSLocalNetworkUsageDescription = "Znajduje PS4 w Twojej sieci i łączy się z grą.";
+NSCameraUsageDescription = "Robi zdjęcie Twojego gracza. Trafia ono tylko do Twojej PS4.";

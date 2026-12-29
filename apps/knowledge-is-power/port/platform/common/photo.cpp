@@ -102,6 +102,7 @@ void PhotoBooth::update(double now) {
         ui_.feed = true;
         heard_ = now;
     }
+    if (camera_->waiting()) heard_ = now;
     if (camera_->failed() || now - heard_ > 6) {
         if (client_.link().log) client_.link().log("! no picture from the camera");
         camera_->stop();

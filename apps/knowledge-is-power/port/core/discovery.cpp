@@ -7,6 +7,14 @@ namespace kip {
 static constexpr double kPollInterval = 1.0, kForgetAfter = 6.0;
 
 void Discovery::start() { if (!running_) running_ = socket_.open(0); }
+void Discovery::sweep(uint32_t ownIp, uint32_t mask) {
+    if (mask < 0xFFFFFF00) mask = 0xFFFFFF00;       // of a large network only the part around this device
+    const uint32_t hosts = ~mask;                   // with the address of the network itself and the broadcast
+    const uint32_t first = (ownIp & mask) + 1, count = ownIp && hosts > 2 ? hosts - 1 : 0;
+    if (own_ == ownIp && first_ == first && count_ == count) return;
+    own_ = ownIp; first_ = first; count_ = count; next_ = 0;
+}
+
 void Discovery::stop() { if (running_) socket_.close(); running_ = false; list_.clear(); }
 
 bool Discovery::parseReply(const std::string& t, Console& c) {
@@ -31,10 +39,18 @@ bool Discovery::parseReply(const std::string& t, Console& c) {
 
 void Discovery::tick(double now) {
     if (!running_) return;
+    static const char probe[] = "SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00020020\n";
+    auto ask = [&](uint32_t ip) { socket_.sendTo(ip, wire::kDiscoveryPort, (const uint8_t*)probe, sizeof probe - 1); };
     if (now - last_ >= kPollInterval) {
         last_ = now;
-        static const char probe[] = "SRCH * HTTP/1.1\ndevice-discovery-protocol-version:00020020\n";
-        for (uint32_t ip : targets_) socket_.sendTo(ip, wire::kDiscoveryPort, (const uint8_t*)probe, sizeof probe - 1);
+        for (uint32_t ip : targets_) ask(ip);
+        if (count_) for (auto& c : list_) ask(c.ip);        // the sweep takes too long to keep them alive
+    }
+    // A few addresses at a time: a whole network takes about two seconds at 60 frames per second.
+    for (int i = 0; i < 2 && count_; ++i) {
+        const uint32_t ip = first_ + next_;
+        next_ = (next_ + 1) % count_;
+        if (ip != own_) ask(ip);
     }
     uint8_t buf[2048];
     uint32_t ip;

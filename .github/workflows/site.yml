@@ -58,8 +58,48 @@ jobs:
           path: apps/knowledge-is-power/port/platform/vita/kip.vpk
           if-no-files-found: error
 
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C apps/knowledge-is-power/port/platform/ios -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-is-power-ios
+          path: apps/knowledge-is-power/port/platform/ios/kip.ipa
+          if-no-files-found: error
+
+  # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.
+  ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: make -C apps/knowledge-is-power/port/platform/ios -j4 SDK=iphonesimulator app
+      - name: Run
+        run: |
+          app=apps/knowledge-is-power/port/platform/ios/build-iphonesimulator/Payload/KnowledgeIsPower.app
+          id=org.openplaylink.knowledge-is-power
+          codesign -s - --force "$app"
+          device=$(xcrun simctl list devices available | sed -n 's/^ *iPhone.*(\([0-9A-F-]\{36\}\)).*/\1/p' | head -1)
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          SIMCTL_CHILD_KIP_FONT="/System/Library/Fonts/Supplemental/Arial.ttf" xcrun simctl launch "$device" $id
+          sleep 20
+          xcrun simctl io "$device" screenshot screen.png
+          cp "$(xcrun simctl get_app_container "$device" $id data)/Documents/log.txt" . && cat log.txt
+          xcrun simctl spawn "$device" launchctl list | grep $id      # still running
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-simulator
+          path: |
+            screen.png
+            log.txt
+
   site:
-    needs: [test, switch, vita]
+    needs: [test, switch, vita, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +111,10 @@ jobs:
         with:
           name: knowledge-is-power-vita
           path: apps/knowledge-is-power/port/platform/vita
+      - uses: actions/download-artifact@v4
+        with:
+          name: knowledge-is-power-ios
+          path: apps/knowledge-is-power/port/platform/ios
       - run: python3 web/build_site.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
