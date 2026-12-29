@@ -40,7 +40,7 @@ Port szuka zasobów w pakiecie (`app0:kip/`), a gdy ich tam nie ma, w `ux0:data/
 
 Sterowanie: dotyk albo kursor (gałki lub krzyżak, **krzyżyk** = dotknięcie), **kółko** = wstecz, **START** = menu.
 
-Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`). Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
+Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`) i jej rekwizytami: czapką, wąsami, makijażem i tłem (`FaceProps`). Twarz znajduje `FaceFinder` na podstawie modelu z APK. Liczba zdjęć kamery na sekundę trafia do `log.txt`. Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
 
 Zwykłe, rozciągane i brokatowe obrazki `GpuCanvas::direct` daje układowi graficznemu prosto z atlasu, więc nowy ekran nie czeka na procesor. Obrazki i dźwięki są wczytywane na starcie (`App::preload`). Przy każdej zmianie ekranu `log.txt` dostaje czas jego pierwszego obrazu.
 
@@ -61,7 +61,7 @@ make SDK=iphonesimulator app    # aplikacja do symulatora
 - **Obraz:** `GpuCanvas` na Metalu (`ios_gpu.h`), 16:9 na środku ekranu.
 - **Wyszukiwanie PS4:** rozgłaszanie UDP wymaga na iOS uprawnienia od Apple, którego nie da się uzyskać przy sideloadzie. `Discovery::sweep` pyta więc po kolei każdy adres sieci Wi-Fi (ok. 2 sekund na całą). Potrzebna jest zgoda na dostęp do sieci lokalnej.
 - **Aplikacja w tle:** iOS daje jej ok. 30 sekund, w których sesja z grą trwa dalej. Potem system ją usypia i trzeba połączyć się ponownie.
-- **Zdjęcie:** przednia kamera z filtrem postaci, tak jak na Vicie.
+- **Zdjęcie:** przednia kamera z filtrem i rekwizytami postaci, tak jak na Vicie.
 - **Dane:** ustawienia i `log.txt` są w aplikacji Pliki, w katalogu programu.
 
 ## Usypianie i Wi-Fi
@@ -93,7 +93,7 @@ Dowolny kompilator C++17, np. clang; polecenia z katalogu `port/`:
 
 ```
 c++ -std=c++17 tests/test_core.cpp core/*.cpp -o test_core
-c++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/{soft_canvas,gpu_canvas,mixer,photo}.cpp -o screens
+c++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/{soft_canvas,gpu_canvas,mixer,photo,face,props}.cpp -o screens
 ./test_core
 ./screens KATALOG_ASSETÓW/ KATALOG_WYJŚCIOWY czcionka.ttf pl [vita | gpu | vita-gpu]
 ```
@@ -102,7 +102,7 @@ c++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/{soft_canvas,gpu
 
 ## Czego nie ma
 
-- Tryb Pass & Play (Quick Quiz), efekty kamery (rekwizyty na twarzy), intro. Zdjęcia gracza nie ma na Switchu.
+- Tryb Pass & Play (Quick Quiz), cząsteczki (śnieg, serca, iskry) i kołysanie się rekwizytów na zdjęciu, intro. Zdjęcia gracza nie ma na Switchu.
 - Ilustracje i skale w pytaniach na szacowanie (`GUQData`); jest zwykły suwak.
 - Animacje przejść między ekranami. Układ i grafiki ekranów pochodzą z APK (`ui.json`, rysuje je `core/ui_original.cpp`); bez tego pliku port pokazuje prosty układ zastępczy z `core/ui.cpp`.
 - Pozycje menu „Zobacz intro”, „Więcej informacji” i „Ustawienia prywatności”. Na miejscu dwóch pierwszych są wybór języka i zamknięcie aplikacji.

@@ -47,13 +47,25 @@ def main():
         assert nro.with_icon(new, icon) == new
     print("ikona w NRO: OK (%d plików)" % len(samples))
 
+    # A param.sfo with one number and one text, as vita-mksfoex writes it.
+    sfo = struct.pack("<4s4I2H3I2H3I", b"\0PSF", 0x101, 52, 72, 2, 0, 0x0404, 4, 4, 0, 11, 0x0204, 5, 8, 4) + b"ATTRIBUTE2\0TITLE\0\0\0\0" + struct.pack("<I8s", 12, b"Name")
     base = io.BytesIO()
     with zipfile.ZipFile(base, "w") as z:
         z.writestr("eboot.bin", b"program")
-        z.writestr("sce_sys/param.sfo", b"sfo")
+        z.writestr("sce_sys/param.sfo", sfo)
     made = zipfile.ZipFile(io.BytesIO(vpk.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a"), ("manifest.json", b"{}")])))
     assert made.testzip() is None and len(set(made.namelist())) == len(made.namelist()) == 8
-    assert made.read("eboot.bin") == b"program" and made.read("sce_sys/param.sfo") == b"sfo" and made.read("kip/tex/a.png") == b"a"
+    assert made.read("eboot.bin") == b"program" and made.read("kip/tex/a.png") == b"a"
+    titles = made.read("sce_sys/param.sfo")
+    _, _, keys, values, count = struct.unpack_from("<4s4I", titles)
+    found, order = {}, []
+    for i in range(count):
+        key, kind, length, room, at = struct.unpack_from("<2H3I", titles, 20 + 16 * i)
+        order.append(titles[keys + key:titles.index(b"\0", keys + key)].decode())
+        found[order[-1]] = titles[values + at:values + at + length]
+        assert length <= room and values + at + room <= len(titles) and at % 4 == 0
+    assert order == sorted(order) and count == 2 + 2 * len(vpk.TITLES)
+    assert found["ATTRIBUTE2"] == struct.pack("<I", 12) and found["TITLE"] == b"Name\0" and found["TITLE_16"] == "Wiedza to Potęga\0".encode()
     for name, size in (("icon0.png", (128, 128)), ("livearea/contents/bg0.png", (840, 500)), ("livearea/contents/startup.png", (280, 158))):
         picture = Image.open(io.BytesIO(made.read("sce_sys/" + name)))
         assert (picture.size, picture.mode) == (size, "P"), name

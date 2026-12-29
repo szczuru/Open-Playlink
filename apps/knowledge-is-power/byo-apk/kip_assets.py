@@ -26,6 +26,8 @@ TARGETS = {
     "ios": "kip",             # <Documents>/kip
 }
 
+CAMERAS = ("vita", "ios")       # these can take a photo, so they need what follows the player's face
+
 ATLASES = ["GUISharedNewAtlas", "GUIKipARGB", "GUIKipVersatile", "GuiKipTintMaskAtlas", "GUIKipGlitter", "GUIAdditive", "AnimagicAtlas"]
 AVATARS = ["cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"]
 TEXTURES = {"avatar_" + a: "controlledimages/avatars/avatarwithoutline_" + a for a in AVATARS}
@@ -75,9 +77,11 @@ def check_output(out, root):
         raise apkverify.ApkError("Katalog %s istnieje i nie pochodzi z tego narzędzia" % root)
 
 
-def convert(apk_path):
+def convert(apk_path, target):
     """Yields (relative path, bytes, role) for every asset the port uses."""
     import audio
+    import layout as scripts
+    import props
     import screens
     import textures
     import unity
@@ -120,6 +124,9 @@ def convert(apk_path):
                     yield "tex/logo_%s.png" % lang, to_png(textures, unity, game.resource(logo)), "texture"
                 except ValueError as e:
                     print("  pominięto logo %s: %s" % (lang, e))
+
+        if target in CAMERAS:
+            yield from props.export(game, z, textures, scripts.script_names(game))
 
         facts = unity.read_text(game.named("sharedassets1.assets", unity.TEXT, "KIP_Fact_Text")).decode("utf-8-sig")
         ids = [c[1] for c in (l.rstrip("\r").split("\t") for l in facts.split("\n")) if len(c) >= 3]
@@ -182,7 +189,7 @@ def build(apk_path, target, program, progress=None):
     if not info["known"]:
         raise apkverify.ApkError("Nieznane wydanie aplikacji: %s" % info["versionName"])
     entries = []
-    for entry in convert(apk_path):
+    for entry in convert(apk_path, target):
         entries.append(entry)
         if progress:
             progress(len(entries))
@@ -221,7 +228,7 @@ def extract(args, info):
     except (OSError, ValueError, KeyError, TypeError):
         pass
     # Najpierw cała konwersja w pamięci: błąd nie zostawia połowicznego katalogu.
-    entries = list(convert(args.apk))
+    entries = list(convert(args.apk, args.target))
     for rel, data, _ in entries:
         path = os.path.join(root, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)

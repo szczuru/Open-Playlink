@@ -17,11 +17,13 @@
     "vita": {
       "runtime": "port/platform/vita/kip.vpk",
       "output": "vpk",
+      "steps": 232,
       "status": "ready"
     },
     "ios": {
       "runtime": "port/platform/ios/kip.ipa",
       "output": "ipa",
+      "steps": 232,
       "status": "untested"
     },
     "new3ds": null

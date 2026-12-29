@@ -104,7 +104,7 @@ App::App(const Platform& platform)
       canvas_(makeCanvas(loaded(assets, setting(kLanguageFile, 8, kLetters).empty() ? platform_.language : setting(kLanguageFile, 8, kLetters)), platform_)),
       canvas(*canvas_),
       mixer(assets), link(sender_, receiver_), client(link, device()), discovery(search_), ui(client, assets, discovery, *this),
-      photos(platform_.camera, client, ui, canvas),
+      photos(platform_.camera, client, ui, canvas, files_),
       started_(platform_.seconds()), batchStart_(started_) {
     canvas.parallel = platform_.parallel;
     canvas.loadFonts();

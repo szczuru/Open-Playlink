@@ -20,7 +20,7 @@ struct Camera {
     virtual bool frame(std::vector<uint32_t>& px) = 0;      // true if there is a new picture, not mirrored
 };
 
-// What the original does to the picture for a character. Its props that follow the face are not part of it.
+// What the original does to the whole picture for a character; what follows the face is in props.hpp.
 class PhotoFilter {
 public:
     PhotoFilter(SoftCanvas& canvas, const std::string& avatar);     // e.g. "cowgirl"
@@ -33,18 +33,23 @@ private:
 
 class PhotoBooth {
 public:
-    PhotoBooth(Camera* camera, Client& client, Ui& ui, SoftCanvas& canvas) : camera_(camera), client_(client), ui_(ui), canvas_(canvas) { client.camera = camera; }
+    PhotoBooth(Camera* camera, Client& client, Ui& ui, SoftCanvas& canvas, IFiles& files)
+        : camera_(camera), client_(client), ui_(ui), canvas_(canvas), files_(files) { client.camera = camera; }
     ~PhotoBooth() { if (running_) camera_->stop(); }
     void update(double now);
     void take();
     void clear();
     wire::Bytes portrait();                 // the photo or else a drawing of the character, as a JPEG
 private:
+    void release();
     Camera* camera_;
     Client& client_;
     Ui& ui_;
     SoftCanvas& canvas_;
+    IFiles& files_;
     bool running_ = false;
+    double shownAt_ = 0;                    // the first picture since the camera was started
+    int pictures_ = 0;
     double heard_ = 0;                      // when the camera last sent something
     int taken_ = 0;
     std::vector<uint32_t> last_, shown_;

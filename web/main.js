@@ -116,7 +116,7 @@ $('form').addEventListener('submit', (e) => {
       link = URL.createObjectURL(data.zip);
       finish({ kind: 'done', size: data.zip.size, target: device, output, name: `${chosen.id}-${device}-${chosen.version}.${output}` });
     } else if (data.kind === 'failed') finish(data);
-    else show({ ...data, steps: chosen.steps });
+    else show({ ...data, steps: chosen.targets[device].steps ?? chosen.steps });
   };
   worker.postMessage({ app: chosen, target: device, file });
   show({ kind: 'loading' });

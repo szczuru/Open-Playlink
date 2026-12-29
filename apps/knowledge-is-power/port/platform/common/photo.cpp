@@ -1,7 +1,9 @@
 #include "photo.hpp"
+#include "props.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace kip {
 
@@ -78,11 +80,14 @@ void PhotoBooth::update(double now) {
         last_.clear();
         heard_ = now;
         if (wanted) {
+            pictures_ = 0;
             const char* avatar = pictureOf(client_.state().lockedAvatar);
-            auto look = std::make_shared<PhotoFilter>(canvas_, avatar ? avatar : "");
-            camera_->filter = look->present() ? std::function<void(std::vector<uint32_t>&)>([look](std::vector<uint32_t>& px) { look->apply(px); }) : nullptr;
+            const std::string name = avatar ? avatar : "";
+            auto look = std::make_shared<PhotoFilter>(canvas_, name);
+            auto props = std::make_shared<FaceProps>(files_, name);         // reads its files on the camera's thread
+            camera_->filter = [look, props](std::vector<uint32_t>& px) { props->apply(px, Camera::kSize); look->apply(px); };
             camera_->start();
-        } else camera_->stop();
+        } else { camera_->stop(); release(); }
     }
     if (!running_) return;
     if (camera_->frame(last_) && last_.size() == (size_t)Camera::kSize * Camera::kSize) {
@@ -100,21 +105,33 @@ void PhotoBooth::update(double now) {
         }
         canvas_.setPicture(kLivePicture, n, n, shown_);
         ui_.feed = true;
+        if (!pictures_++) shownAt_ = now;
         heard_ = now;
     }
     if (camera_->waiting()) heard_ = now;
     if (camera_->failed() || now - heard_ > 6) {
         if (client_.link().log) client_.link().log("! no picture from the camera");
         camera_->stop();
+        release();
         running_ = ui_.feed = false;
         client_.camera = false;             // from now on without a photo, as on a device that has no camera
         client_.photoDone();
     }
 }
 
+// After stop(): the models of the props take several megabytes.
+void PhotoBooth::release() {
+    camera_->filter = nullptr;
+    if (pictures_ < 2 || heard_ <= shownAt_ || !client_.link().log) return;
+    char line[80];
+    snprintf(line, sizeof line, "camera: %d pictures, %.1f per second", pictures_, (pictures_ - 1) / (heard_ - shownAt_));
+    client_.link().log(line);
+}
+
 void PhotoBooth::take() {
     if (!running_ || !ui_.feed) return;
     camera_->stop();
+    release();
     running_ = ui_.feed = false;
     for (uint32_t& p : last_) p |= 0xFF000000u;
     // A name of its own for every photo, since the canvas keeps what it made of the last one.

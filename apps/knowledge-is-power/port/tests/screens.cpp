@@ -5,6 +5,7 @@
 #include "../platform/common/mixer.hpp"
 #include "../platform/common/gpu_canvas.hpp"
 #include "../platform/common/photo.hpp"
+#include "../platform/common/props.hpp"
 #include "../platform/common/stdio_files.hpp"
 
 #include <chrono>
@@ -382,6 +383,19 @@ int main(int argc, char** argv) {
         CHECK(filter.present() && changed > grey.size() / 2 && !clear);
     }
     CHECK(!PhotoFilter(canvas, "nobody").present());
+    // Props change nothing without a face or without their files, and damaged files are refused.
+    for (const char* avatar : {"hotdog", "scientist", "nobody"}) {
+        FaceProps props(files, avatar);
+        const std::vector<uint32_t> plain((size_t)Camera::kSize * Camera::kSize, 0xFF808080);
+        std::vector<uint32_t> picture = plain;
+        for (int i = 0; i < 3; ++i) props.apply(picture, Camera::kSize);
+        CHECK(picture == plain);
+    }
+    wire::Bytes model;
+    if (files.read("ar/face.bin", model)) {
+        CHECK(FaceFinder().load(model));
+        for (size_t part = 0; part < 40; ++part) CHECK(!FaceFinder().load(wire::Bytes(model.begin(), model.begin() + model.size() * part / 40)));
+    }
 
     // A device with a camera: photo taken twice; the character instead of a photo; a camera that does not work.
     for (int run = 0; run < 3; ++run) {
@@ -392,7 +406,7 @@ int main(int argc, char** argv) {
         Ui second(v.client, assets, search, services);
         TestCamera camera;
         camera.broken = run == 2;
-        PhotoBooth photos(&camera, v.client, second, canvas);
+        PhotoBooth photos(&camera, v.client, second, canvas, files);
         services.photos = &photos;
         v.client.portrait = [&] { return photos.portrait(); };
         auto step = [&](double seconds) {

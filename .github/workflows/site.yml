@@ -25,7 +25,7 @@ jobs:
       - name: Screens without assets
         run: |
           cd port
-          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/gpu_canvas.cpp platform/common/mixer.cpp platform/common/photo.cpp -pthread -o /tmp/screens
+          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/gpu_canvas.cpp platform/common/mixer.cpp platform/common/photo.cpp platform/common/face.cpp platform/common/props.cpp -pthread -o /tmp/screens
           mkdir -p /tmp/empty /tmp/shots
           /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
           /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
