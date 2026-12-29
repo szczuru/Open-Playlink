@@ -1,0 +1,17 @@
+# Pliki należące do właścicieli gier: nigdy do repozytorium
+*.apk
+*.xapk
+input/
+extracted/
+tmp_*/
+out/
+
+# Wyniki budowania
+build/
+*.nro
+*.nacp
+*.elf
+*.map
+/_site/
+__pycache__/
+log.txt

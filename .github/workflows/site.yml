@@ -1,0 +1,83 @@
+name: Build and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/knowledge-is-power
+    steps:
+      - uses: actions/checkout@v4
+      - name: Protocol and game logic
+        run: |
+          cd port
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address tests/test_core.cpp core/*.cpp -o /tmp/test_core
+          /tmp/test_core
+      - name: Screens without assets
+        run: |
+          cd port
+          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/mixer.cpp -pthread -o /tmp/screens
+          mkdir -p /tmp/empty /tmp/shots
+          /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
+      - name: Icon tool
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r byo-apk/requirements.txt
+          /tmp/venv/bin/python byo-apk/test_nro.py
+
+  switch:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0        # the version is the number of commits
+      - id: version
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "version=r$(git rev-list --count HEAD)-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - run: make -C apps/knowledge-is-power/port/platform/switch -j4 APP_VERSION=${{ steps.version.outputs.version }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-is-power-switch
+          path: apps/knowledge-is-power/port/platform/switch/kip.nro
+          if-no-files-found: error
+
+  site:
+    needs: [test, switch]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: knowledge-is-power-switch
+          path: apps/knowledge-is-power/port/platform/switch
+      - run: python3 web/build_site.py _site ${{ needs.switch.outputs.version }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,16 @@
+{
+  "id": "knowledge-is-power",
+  "name": "Knowledge is Power",
+  "localName": "Wiedza to Potęga",
+  "package": "com.playstation.knowledge",
+  "apkVersion": "1.5",
+  "tool": "byo-apk",
+  "module": "kip_assets",
+  "steps": 173,
+  "targets": {
+    "switch": { "runtime": "port/platform/switch/kip.nro" },
+    "vita": null,
+    "ios": null,
+    "new3ds": null
+  }
+}

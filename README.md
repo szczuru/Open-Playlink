@@ -1,0 +1,43 @@
+# Open-Playlink
+
+Nieoficjalne porty aplikacji **PlayLink**, czyli telefonicznych kontrolerów do gier na PS4, na inne urządzenia.
+
+**Strona do przygotowania portu: https://szczuru.github.io/Open-Playlink/**
+
+Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest nigdzie wysyłany, wszystko działa w przeglądarce.
+
+*Unofficial ports of PlayLink companion apps (phone controllers for PS4 games). Use the page above with your own APK; it is processed in your browser and never uploaded.*
+
+## Aplikacje
+
+| Aplikacja | Switch | PS Vita | iOS | New 3DS |
+|---|---|---|---|---|
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | w planach | w planach | w planach |
+
+## Bez plików z gier
+
+Repozytorium zawiera tylko własny kod. Grafiki, dźwięki, czcionki, teksty, układ ekranów i ikona pochodzą z APK użytkownika. Nie dodawaj tu plików APK, wypakowanych zasobów ani gotowych paczek.
+
+## Układ
+
+| Ścieżka | Zawartość |
+|---|---|
+| `apps/<aplikacja>/app.json` | opis aplikacji dla strony |
+| `apps/<aplikacja>/port` | kod portu: część wspólna i platformy |
+| `apps/<aplikacja>/byo-apk` | narzędzie w Pythonie, które przygotowuje zasoby z APK |
+| `apps/<aplikacja>/docs` | notatki z analizy oryginału |
+| `web` | strona; `build_site.py` składa ją z opisów aplikacji |
+
+## Kolejna aplikacja
+
+1. Utwórz `apps/<nazwa>/` z plikiem `app.json` według [istniejącego](apps/knowledge-is-power/app.json). Platforma bez portu ma wartość `null`.
+2. Moduł podany w `module` musi mieć funkcję `build(apk_path, target, program, progress)`, która zwraca ZIP jako `bytes`.
+3. Dodaj budowanie programu do `.github/workflows/site.yml`.
+
+Transport UDP, renderer i czytnik plików Unity są na razie w katalogu jedynej aplikacji. Warto je wydzielić, gdy druga pokaże, co naprawdę jest wspólne.
+
+## Wersje
+
+Wersja to liczba commitów i skrót commita, np. `r12-1a2b3c4`. Widać ją w Homebrew Menu i na stronie.
+
+Projekt nie jest związany z Sony Interactive Entertainment. Nazwy należą do ich właścicieli.
