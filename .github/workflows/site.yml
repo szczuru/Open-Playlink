@@ -25,36 +25,59 @@ jobs:
       - name: Screens without assets
         run: |
           cd port
-          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/mixer.cpp -pthread -o /tmp/screens
+          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/gpu_canvas.cpp platform/common/mixer.cpp platform/common/photo.cpp -pthread -o /tmp/screens
           mkdir -p /tmp/empty /tmp/shots
           /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
+          /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
       - name: Icon tool
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r byo-apk/requirements.txt
-          /tmp/venv/bin/python byo-apk/test_nro.py
+          /tmp/venv/bin/python byo-apk/test_package.py
 
-  switch:
+  version:
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64
     outputs:
       version: ${{ steps.version.outputs.version }}
+      vita: ${{ steps.version.outputs.vita }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0        # the version is the number of commits
       - id: version
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          echo "version=r$(git rev-list --count HEAD)-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
-      - run: make -C apps/knowledge-is-power/port/platform/switch -j4 APP_VERSION=${{ steps.version.outputs.version }}
+          n=$(git rev-list --count HEAD)
+          echo "version=r$n-$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+          # The Vita accepts only NN.NN: commit 2 is 01.02, commit 100 is 02.00.
+          printf 'vita=%02d.%02d\n' $((n / 100 + 1)) $((n % 100)) >> "$GITHUB_OUTPUT"
+
+  switch:
+    needs: version
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C apps/knowledge-is-power/port/platform/switch -j4 APP_VERSION=${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@v4
         with:
           name: knowledge-is-power-switch
           path: apps/knowledge-is-power/port/platform/switch/kip.nro
           if-no-files-found: error
 
+  vita:
+    needs: version
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C apps/knowledge-is-power/port/platform/vita -j4 VITA_VERSION=${{ needs.version.outputs.vita }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: knowledge-is-power-vita
+          path: apps/knowledge-is-power/port/platform/vita/kip.vpk
+          if-no-files-found: error
+
   site:
-    needs: [test, switch]
+    needs: [version, test, switch, vita]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +85,11 @@ jobs:
         with:
           name: knowledge-is-power-switch
           path: apps/knowledge-is-power/port/platform/switch
-      - run: python3 web/build_site.py _site ${{ needs.switch.outputs.version }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: knowledge-is-power-vita
+          path: apps/knowledge-is-power/port/platform/vita
+      - run: python3 web/build_site.py _site ${{ needs.version.outputs.version }} ${{ needs.version.outputs.vita }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

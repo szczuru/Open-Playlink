@@ -12,7 +12,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 | Aplikacja | Switch | PS Vita | iOS | New 3DS |
 |---|---|---|---|---|
-| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | w planach | w planach | w planach |
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | pierwsza wersja, nieuruchamiana na konsoli | w planach | w planach |
 
 ## Bez plików z gier
 
@@ -31,13 +31,13 @@ Repozytorium zawiera tylko własny kod. Grafiki, dźwięki, czcionki, teksty, uk
 ## Kolejna aplikacja
 
 1. Utwórz `apps/<nazwa>/` z plikiem `app.json` według [istniejącego](apps/knowledge-is-power/app.json). Platforma bez portu ma wartość `null`.
-2. Moduł podany w `module` musi mieć funkcję `build(apk_path, target, program, progress)`, która zwraca ZIP jako `bytes`.
+2. Moduł podany w `module` musi mieć funkcję `build(apk_path, target, program, progress)`, która zwraca gotową paczkę jako `bytes`.
 3. Dodaj budowanie programu do `.github/workflows/site.yml`.
 
 Transport UDP, renderer i czytnik plików Unity są na razie w katalogu jedynej aplikacji. Warto je wydzielić, gdy druga pokaże, co naprawdę jest wspólne.
 
 ## Wersje
 
-Wersja to liczba commitów i skrót commita, np. `r12-1a2b3c4`. Widać ją w Homebrew Menu i na stronie.
+Wersja to liczba commitów i skrót commita, np. `r12-1a2b3c4`. Widać ją w Homebrew Menu i na stronie. PS Vita przyjmuje tylko zapis `NN.NN`, więc commit 2 to tam `01.02`, a commit 100 to `02.00`.
 
 Projekt nie jest związany z Sony Interactive Entertainment. Nazwy należą do ich właścicieli.

@@ -2,24 +2,26 @@ const TEXT = {
   pl: {
     other: 'English', title: 'Zrób port z własnego pliku APK',
     lead: 'Wybierz aplikację PlayLink i wskaż jej oryginalny plik APK. Strona złoży z niego paczkę na Twoją konsolę. Plik zostaje na Twoim komputerze: wszystko dzieje się w tej karcie przeglądarki.',
-    app: 'Aplikacja', target: 'Urządzenie', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe',
+    app: 'Aplikacja', target: 'Urządzenie', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'pierwsza wersja, niesprawdzona',
     drop: 'Wybierz plik APK albo upuść go tutaj', expected: (a) => `Oryginalny, niezmieniony APK „${a.localName}”, wersja ${a.apkVersion}`,
     legal: 'Projekt nieoficjalny, niezwiązany z Sony Interactive Entertainment. Strona nie zawiera grafik, dźwięków ani tekstów z gier. Użyj pliku, do którego masz prawo, i nie udostępniaj gotowej paczki.',
     version: 'Wersja', loading: 'Pobieram narzędzie…', loadingNote: 'Za pierwszym razem to kilkanaście MB.',
     checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => `Plik ${a} z ${b}`,
-    done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (mb) => `Pobierz ZIP (${mb} MB)`,
-    install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „Knowledge is Power” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'] },
+    done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (type, mb) => `Pobierz ${type} (${mb} MB)`,
+    install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „Knowledge is Power” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      vita: ['Skopiuj plik VPK na konsolę z HENkaku lub h-encore i zainstaluj go w VitaShell.', 'Uruchom „Knowledge is Power” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'] },
   },
   en: {
     other: 'Polski', title: 'Build a port from your own APK',
     lead: 'Pick a PlayLink app and choose its original APK file. This page turns it into a package for your console. The file stays on your computer: everything happens in this browser tab.',
-    app: 'App', target: 'Device', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready',
+    app: 'App', target: 'Device', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'first version, untested',
     drop: 'Choose an APK file or drop it here', expected: (a) => `The original, unmodified “${a.name}” APK, version ${a.apkVersion}`,
     legal: 'Unofficial project, not affiliated with Sony Interactive Entertainment. This page contains no artwork, sound or text from the games. Use a file you have the right to use, and do not share the finished package.',
     version: 'Version', loading: 'Downloading the tool…', loadingNote: 'The first time this is a dozen or so MB.',
     checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => `File ${a} of ${b}`,
-    done: 'The package is ready', failed: 'The package could not be built', save: (mb) => `Download ZIP (${mb} MB)`,
-    install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “Knowledge is Power” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'] },
+    done: 'The package is ready', failed: 'The package could not be built', save: (type, mb) => `Download ${type} (${mb} MB)`,
+    install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “Knowledge is Power” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+      vita: ['Copy the VPK file to a console with HENkaku or h-encore and install it in VitaShell.', 'Start “Knowledge is Power” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'] },
   },
 };
 const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iOS', new3ds: 'New Nintendo 3DS' };
@@ -54,7 +56,7 @@ function draw() {
     const usable = Object.keys(chosen.targets).filter((k) => chosen.targets[k]);
     const current = usable.includes(device) ? device : usable[0];
     $('targets').replaceChildren(...Object.keys(chosen.targets).map((k) =>
-      choice('target', k, DEVICES[k], usable.includes(k) ? t.ready : t.soon, { checked: k === current, disabled: !usable.includes(k) })));
+      choice('target', k, DEVICES[k], usable.includes(k) ? t[chosen.targets[k].status] : t.soon, { checked: k === current, disabled: !usable.includes(k) })));
     $('expected').textContent = t.expected(chosen);
   }
   $('go').disabled = !site || !file || Boolean(worker);
@@ -70,7 +72,7 @@ function draw() {
   if (kind === 'done') {
     $('download').href = link;
     $('download').download = state.name;
-    $('download').textContent = t.save(Math.ceil(state.size / 1e6));
+    $('download').textContent = t.save(state.output.toUpperCase(), Math.ceil(state.size / 1e6));
     $('install').innerHTML = t.install[state.target].map((s) => `<li>${s}</li>`).join('');
   }
 }
@@ -102,7 +104,7 @@ for (const type of ['dragover', 'dragleave', 'drop']) {
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
   if (worker || !file) return;
-  const chosen = app(), device = target();
+  const chosen = app(), device = target(), { output, version } = chosen.targets[device];
   if (link) URL.revokeObjectURL(link);
   link = null;
   worker = new Worker('worker.js', { type: 'module' });
@@ -110,7 +112,7 @@ $('form').addEventListener('submit', (e) => {
   worker.onmessage = ({ data }) => {
     if (data.kind === 'done') {
       link = URL.createObjectURL(data.zip);
-      finish({ kind: 'done', size: data.zip.size, target: device, name: `${chosen.id}-${device}-${site.version}.zip` });
+      finish({ kind: 'done', size: data.zip.size, target: device, output, name: `${chosen.id}-${device}-${version}.${output}` });
     } else if (data.kind === 'failed') finish(data);
     else show({ ...data, steps: chosen.steps });
   };

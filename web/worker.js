@@ -32,7 +32,7 @@ sys.path.insert(0, "/tool")
 error = None
 try:
     tool = importlib.import_module(module)
-    with open("/result.zip", "wb") as f:
+    with open("/result", "wb") as f:
         f.write(tool.build("/apk/app.apk", target, bytes(program), progress))
 except zipfile.BadZipFile:
     error = "To nie jest plik APK. / This is not an APK file."
@@ -40,7 +40,7 @@ except Exception as e:
     error = str(e) or type(e).__name__
 error`, { globals });
     if (error) self.postMessage({ kind: 'failed', error });
-    else self.postMessage({ kind: 'done', zip: new Blob([python.FS.readFile('/result.zip')], { type: 'application/zip' }) });
+    else self.postMessage({ kind: 'done', zip: new Blob([python.FS.readFile('/result')], { type: 'application/octet-stream' }) });
   } catch (error) {
     self.postMessage({ kind: 'failed', error: String(error?.message ?? error) });
   }
