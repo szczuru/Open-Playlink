@@ -144,8 +144,8 @@ private:
     // The assets are inside the app, put there by byo-apk or the web page; a folder in Documents works too.
     std::string documents = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject UTF8String];
     documents += "/";
-    std::string assets = std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/kip/";
-    if (access((assets + "manifest.json").c_str(), R_OK) != 0) assets = documents + "kip/";
+    std::string assets = std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/" KIP_DATA "/";
+    if (access((assets + "manifest.json").c_str(), R_OK) != 0) assets = documents + KIP_DATA "/";
     bool usable = access((assets + "manifest.json").c_str(), R_OK) == 0;
 #if TARGET_OS_SIMULATOR
     const char* font = getenv("KIP_FONT");      // for a test without the assets, with any font of the computer

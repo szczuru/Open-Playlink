@@ -29,6 +29,7 @@ public:
 
     IFiles& files() const { return files_; }
     const Sprite* sprite(const std::string& name) const;
+    std::vector<std::string> frames(const std::string& prefix) const;      // names of the pictures of an animation, in order
     const std::vector<std::string>& atlases() const { return atlases_; }
 
 private:

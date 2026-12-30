@@ -1,5 +1,7 @@
 # BYO-APK: assety z własnego APK
 
+Dla gry „Wiedza to Potęga: Dekady” wszystkie polecenia są takie same, ale z `decades_assets.py` zamiast `kip_assets.py`.
+
 Port nie zawiera żadnych grafik, dźwięków, czcionek ani tekstów gry. To narzędzie przygotowuje je z Twojego egzemplarza aplikacji. Działa lokalnie i nie korzysta z sieci.
 
 ## Użycie

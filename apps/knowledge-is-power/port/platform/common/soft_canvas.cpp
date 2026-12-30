@@ -382,6 +382,43 @@ bool SoftCanvas::sprite(const char* name, Rect r, Colour tint) {
 
 // --- shapes -----------------------------------------------------------------
 
+bool SoftCanvas::triangles(const std::string& name, const Corner* c, int count, Colour t) {
+    const Image* im = load(name);
+    if (!im) return false;
+    for (int k = 0; k + 2 < count; k += 3) {
+        float x[3], y[3];
+        for (int i = 0; i < 3; ++i) { x[i] = c[k + i].x * scale_; y[i] = c[k + i].y * scale_; }
+        const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+        if (std::fabs(area) < 1e-3f) continue;
+        const int x0 = std::max(cx0_, (int)std::floor(std::min({x[0], x[1], x[2]}))), x1 = std::min(cx1_, (int)std::ceil(std::max({x[0], x[1], x[2]})));
+        const int y0 = std::max(cy0_, (int)std::floor(std::min({y[0], y[1], y[2]}))), y1 = std::min(cy1_, (int)std::ceil(std::max({y[0], y[1], y[2]})));
+        // Pixels on a common edge belong to one of the two triangles only.
+        bool own[3];
+        for (int i = 0; i < 3; ++i) {
+            const int a = (i + 1) % 3, b = (i + 2) % 3;
+            const float dx = (x[b] - x[a]) * (area > 0 ? 1 : -1), dy = (y[b] - y[a]) * (area > 0 ? 1 : -1);
+            own[i] = dy < 0 || (dy == 0 && dx > 0);
+        }
+        for (int j = y0; j < y1; ++j)
+            for (int i = x0; i < x1; ++i) {
+                const float px = i + 0.5f, py = j + 0.5f;
+                float w[3];
+                bool in = true;
+                for (int e = 0; e < 3 && in; ++e) {
+                    const int a = (e + 1) % 3, b = (e + 2) % 3;
+                    w[e] = ((x[b] - x[a]) * (py - y[a]) - (px - x[a]) * (y[b] - y[a])) / area;
+                    in = w[e] > 0 || (w[e] == 0 && own[e]);
+                }
+                if (!in) continue;
+                float s[4], u = 0, v = 0;
+                for (int e = 0; e < 3; ++e) { u += w[e] * c[k + e].u; v += w[e] * c[k + e].v; }
+                sample(im->px.data(), im->w, im->h, u * im->w, v * im->h, s);
+                if (s[3] > 0) blend(i, j, byte(s[0] / 255 * t.r), byte(s[1] / 255 * t.g), byte(s[2] / 255 * t.b), byte(s[3] / 255 * t.a));
+            }
+    }
+    return true;
+}
+
 void SoftCanvas::clear(Colour c) {
     uint32_t v = 0xFF000000u | byte(c.b) << 16 | byte(c.g) << 8 | byte(c.r);
     for (int y = 0; y < h_; ++y) std::fill_n(px_ + (size_t)y * stride_, w_, v);
@@ -637,10 +674,18 @@ bool SoftCanvas::rays(const Widget& w, const Affine& m, Colour t) {
         m.at(w.left() + (i & 1) * w.w, w.bottom() + (i >> 1) * w.h, x, y);
         bx0 = std::min(bx0, x * scale_); bx1 = std::max(bx1, x * scale_); by0 = std::min(by0, y * scale_); by1 = std::max(by1, y * scale_);
     }
-    const int x0 = std::max(cx0_, (int)std::lround(bx0)), x1 = std::min(cx1_, (int)std::lround(bx1));
+    const int left = std::max(cx0_, (int)std::lround(bx0)), right = std::min(cx1_, (int)std::lround(bx1));
     const int y0 = std::max(cy0_, (int)std::lround(by0)), y1 = std::min(cy1_, (int)std::lround(by1));
     const unsigned shift = (unsigned)((w.phase - std::floor(w.phase)) * 65536) & 65535, alpha = byte(t.a);
+    const float rim = w.material.segments <= 0 && w.outer < 1.4f ? w.outer * half * unit : 0;      // of rings that still grow
     for (int y = y0; y < y1; ++y) {
+        int x0 = left, x1 = right;
+        if (rim > 0) {
+            const float up = y + 0.5f - oy, side = rim * rim - up * up;
+            if (side <= 0) continue;
+            x0 = std::max(x0, (int)std::lround(ox - std::sqrt(side)));
+            x1 = std::min(x1, (int)std::lround(ox + std::sqrt(side)));
+        }
         const uint16_t *p = &r.phase[(size_t)y * w_], *s = &r.slope[(size_t)y * w_];
         uint32_t* d = px_ + (size_t)y * stride_;
         for (int x = x0; x < x1; ++x) {
@@ -764,7 +809,7 @@ void SoftCanvas::rasterise(const Widget& w, const Affine& m, Colour t, Stamp& s)
                     sample(mask->px.data(), mask->w, mask->h, mu * mask->w, mv * mask->h, q);
                     a *= q[3] / 255;
                 }
-                if (w.light) c[0] = c[1] = c[2] = 1;
+                if (w.light && !w.adds) c[0] = c[1] = c[2] = 1;
                 a *= c[3];
                 sum[0] += c[0] * a; sum[1] += c[1] * a; sum[2] += c[2] * a; sum[3] += a;
             }
@@ -784,6 +829,45 @@ static std::string plain(const std::string& t) {        // drops NGUI's [colour]
         o += t[i];
     }
     return o;
+}
+
+std::vector<ICanvas::Letter> SoftCanvas::letters(const Widget& w) {
+    std::vector<Letter> out;
+    const std::vector<unsigned> s = codepoints(plain(w.text));
+    if (s.empty()) return out;
+    // Laid out like rasteriseLabel() does it, at the resting size of the screen.
+    const float k = rules::kUnit * scale_, bw = w.w * k, bh = w.h * k;
+    int px = std::max(6, (int)std::lround(w.size * k));
+    std::vector<Line> lines;
+    float lh;
+    for (;; --px) {
+        lh = px + w.spacing * k;
+        const float widest = wrap(Font::Title, px, s, w.overflow == 2 ? 1e9f : bw + 0.5f, lines, true);
+        if (w.overflow == 2 || px <= 6) break;
+        const bool wide = widest > bw + 1, many = w.lines && (int)lines.size() > w.lines;
+        if (w.overflow == 0 && (wide || many || lines.size() * lh > bh + 0.15f * px)) continue;
+        if (w.overflow == 3 && many) continue;
+        break;
+    }
+    const float left = w.left() * k + bw / 2;
+    float y = (w.bottom() + w.h / 2) * k + lines.size() * lh / 2 - lh / 2;
+    for (auto& l : lines) {
+        float x = left - l.width / 2;
+        for (size_t i = l.from; i < l.to; ++i) {
+            const float wide = glyph(Font::Title, px, s[i], true).advance;
+            if (s[i] > ' ') {
+                std::string one;
+                const unsigned c = s[i];
+                if (c < 0x80) one += (char)c;
+                else if (c < 0x800) { one += (char)(0xC0 | c >> 6); one += (char)(0x80 | (c & 63)); }
+                else { one += (char)(0xE0 | c >> 12); one += (char)(0x80 | (c >> 6 & 63)); one += (char)(0x80 | (c & 63)); }
+                out.push_back({one, (x + wide / 2) / k, y / k, (int)std::lround(px / k)});
+            }
+            x += wide;
+        }
+        y -= lh;
+    }
+    return out;
 }
 
 void SoftCanvas::rasteriseLabel(const Widget& w, const Affine& m, Colour t, Stamp& out) {
@@ -919,7 +1003,7 @@ void SoftCanvas::widget(const Widget& w, const Affine& m, Colour t) {
     const Material& q = w.material;
     snprintf(look, sizeof look, "%d %.1f %.1f %d|%d %d %d %.3f %d %.1f %.3f %.3f %.3f %.3f|%d %.2f %.2f %.2f %.3f|%d %d|%d %d %d %d %.1f %d|%.4f %.4f %.4f %.4f|%.3f %.3f %.3f|",
              w.kind, w.w, w.h, w.pivot, w.type, w.flip, w.fillDirection, w.fill, w.fillInvert, w.radius, w.inner, w.outer, w.centreX, w.centreY,
-             q.kind, q.inner, q.outer, q.curve, q.kind == Material::Rays ? w.phase - std::floor(w.phase) : q.x + q.y * 10 + q.stretch * 100 + q.segments, w.grey, w.light,
+             q.kind, q.inner, q.outer, q.curve, q.kind == Material::Rays ? w.phase - std::floor(w.phase) : q.x + q.y * 10 + q.stretch * 100 + q.segments, w.grey, w.light + 2 * w.adds,
              w.size, w.align, w.overflow, w.lines, w.spacing, w.effect, m.a, m.b, m.c, m.d, t.r, t.g, t.b);
     std::string key = look;
     if (q.kind == Material::Rays || q.kind == Material::Circle || w.effect) {

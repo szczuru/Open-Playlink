@@ -258,7 +258,7 @@ static bool exists(const char* path) {
 }
 
 static void run(vita2d_pgf* font, VitaGpu& gpu) {
-    const bool packed = exists("app0:kip/manifest.json");
+    const bool packed = exists("app0:" KIP_DATA "/manifest.json");
     VitaCamera camera;
     App app({packed ? kVitaPackageRoot : kVitaRoot, kVitaRoot, kWidth, kHeight, "PlayStation Vita", "Vita", systemLanguage(), subnetBroadcast(),
              seconds, [](void* to, size_t size) { sceKernelGetRandomNumber(to, size); }, onAllCores, &gpu, &camera});
@@ -273,7 +273,7 @@ static void run(vita2d_pgf* font, VitaGpu& gpu) {
             if (pad.buttons & SCE_CTRL_CIRCLE) return;
         }
     }
-    showText(font, "Knowledge is Power", "...");
+    showText(font, kGameName, "...");
     app.preload();
     AudioOutput audio(app.mixer);
     audio.start();

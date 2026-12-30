@@ -1,5 +1,6 @@
 #include "stage.hpp"
 #include "json.hpp"
+#include "timeline.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -66,6 +67,7 @@ static std::unique_ptr<Node> cloneOf(const Node& n, Node* parent) {
     o->panel = n.panel; o->clips = n.clips; o->panelDepth = n.panelDepth; o->depth = n.depth; o->alpha = n.alpha;
     o->clipX = n.clipX; o->clipY = n.clipY; o->clipW = n.clipW; o->clipH = n.clipH;
     o->colour = n.colour; o->look = n.look; o->textId = n.textId;
+    o->mark = n.mark; o->palette = n.palette; o->keepAlpha = n.keepAlpha;
     o->parent = parent;
     for (auto& c : n.children) o->children.push_back(cloneOf(*c, o.get()));
     return o;
@@ -123,6 +125,9 @@ static std::unique_ptr<Node> parse(const Json& j, Node* parent, const std::vecto
         n.clips = c.items().size() >= 4;
         n.clipX = num(c, 0); n.clipY = num(c, 1); n.clipW = num(c, 2); n.clipH = num(c, 3);
     }
+    n.mark = j["I"].asInt();
+    n.palette = (int)num(j["q"], 0);
+    n.keepAlpha = num(j["q"], 1) != 0;
     Widget& w = n.look;
     w.kind = (Widget::Kind)std::clamp(j["k"].asInt(), 0, 4);
     if (w.kind) {
@@ -140,6 +145,7 @@ static std::unique_ptr<Node> parse(const Json& j, Node* parent, const std::vecto
         w.centreX = num(j["o"], 0, 0.5f); w.centreY = num(j["o"], 1, 0.5f);
         w.picture = w.kind == Widget::Texture ? j["t"].asString() : j["g"].asString();
         w.light = w.kind == Widget::Sprite && w.picture.compare(0, 12, "GUIAdditive:") == 0;
+        w.tone = j["T"].asInt();
         int m = j["M"].asInt(-1);
         if (m >= 0 && m < (int)materials.size()) w.material = materials[m];
         w.size = j["S"].asInt(); w.align = j["J"].asInt(); w.overflow = j["O"].asInt(); w.lines = j["N"].asInt();
@@ -154,8 +160,43 @@ static std::unique_ptr<Node> parse(const Json& j, Node* parent, const std::vecto
     return o;
 }
 
+static std::shared_ptr<Timeline> parseTimeline(const Json& j) {
+    static const char* const kinds[] = {"pos", "rot", "scale", "on", "colour", "alpha", "size", "frames"};
+    auto t = std::make_shared<Timeline>();
+    t->length = num(j, 0);
+    if (j.items().size() < 2) return t;
+    for (auto& l : j.items()[1].items()) {
+        const auto& v = l.items();
+        if (v.size() < 7) continue;
+        Timeline::Entry e;
+        e.start = v[0].asFloat(); e.end = v[1].asFloat();
+        int kind = 0;
+        while (kind < 8 && v[2].asString() != kinds[kind]) ++kind;
+        if (kind == 8) continue;
+        e.kind = (Timeline::Kind)kind;
+        e.mark = v[3].asInt();
+        e.relative = v[4].type() == Json::Null;
+        e.prefix = v[4].asString();
+        for (size_t i = 0; i < 4; ++i) { e.from[i] = num(v[4], i); e.to[i] = num(v[5], i); }
+        e.begins = v[6].asInt() != 0;
+        if (v.size() > 7) for (auto& c : v[7].items()) e.curve.push_back(c.asFloat());
+        t->entries.push_back(std::move(e));
+    }
+    return t;
+}
+
+const Timeline* Stage::timeline(const std::string& screen, const std::string& path) const {
+    auto s = timelines_.find(screen);
+    if (s == timelines_.end()) return nullptr;
+    for (auto& t : s->second)
+        if (t.first.size() >= path.size() && t.first.compare(t.first.size() - path.size(), path.size(), path) == 0) return t.second.get();
+    return nullptr;
+}
+
 bool Stage::load(Assets& assets) {
     screens_.clear();
+    timelines_.clear();
+    palettes_.clear();
     wire::Bytes data;
     if (!assets.present() || !assets.files().read("ui.json", data)) return false;
     Json j = Json::parse((const char*)data.data(), data.size());
@@ -172,6 +213,12 @@ bool Stage::load(Assets& assets) {
         materials.push_back(o);
     }
     for (auto& s : j["screens"].members()) screens_[s.first] = parse(s.second, nullptr, materials);
+    for (auto& s : j["timelines"].members())
+        for (auto& t : s.second.members()) timelines_[s.first][t.first] = parseTimeline(t.second);
+    for (auto& p : j["palette"].items()) {
+        Palette& to = palettes_[(int)num(p, 0)];
+        for (size_t i = 0; i < to.size(); ++i) to[i] = rgba(p, 1 + i * 4);
+    }
     return ready();
 }
 
@@ -216,6 +263,22 @@ void collect(Node& n, const Affine& parent, int panel, float alpha, Rect clip, b
     if (n.look.kind > Widget::Area) out.push_back({panel, n.depth, &n, m, alpha, clip, clipped});
     for (auto& c : n.children) collect(*c, m, panel, alpha, clip, clipped, out);
 }
+
+// Buttons that the original colours by adding light to a grey picture, or by dividing it by what the colour lacks.
+void toned(ICanvas& c, const Node& n, const Item& i) {
+    Widget w = n.look;
+    c.widget(w, i.m, {1, 1, 1, i.alpha});
+    w.light = true;
+    Colour more = n.colour;
+    if (w.tone == 2) {
+        w.adds = true;
+        for (float* k : {&more.r, &more.g, &more.b}) *k = 1 / std::clamp(1 - *k, 0.001f, 1.f) - 1;
+    }
+    for (int pass = 0; pass < 3 && more.r + more.g + more.b > 0.01f; ++pass) {
+        c.widget(w, i.m, {std::min(1.f, more.r), std::min(1.f, more.g), std::min(1.f, more.b), i.alpha});
+        for (float* k : {&more.r, &more.g, &more.b}) *k = std::max(0.f, *k - 1);
+    }
+}
 } // namespace
 
 void Stage::draw(ICanvas& c, const std::vector<Node*>& roots, const Assets& assets) {
@@ -228,7 +291,7 @@ void Stage::draw(ICanvas& c, const std::vector<Node*>& roots, const Assets& asse
         Node& n = *i.node;
         if (!n.textId.empty()) { n.look.text = assets.text(n.textId); n.textId.clear(); }
         c.clip(i.clipped ? &i.clip : nullptr);
-        c.widget(n.look, i.m, {n.colour.r, n.colour.g, n.colour.b, i.alpha});
+        if (n.look.tone) toned(c, n, i); else c.widget(n.look, i.m, {n.colour.r, n.colour.g, n.colour.b, i.alpha});
     }
     c.clip(nullptr);
 }

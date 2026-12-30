@@ -14,8 +14,6 @@ struct DeviceInfo { std::string uid, model, type, os, culture; int size = 2, pla
 
 class Client {
 public:
-    static constexpr const char* kInterfaceVersion = "KIP_2016-11-14-1222";
-
     Client(Transport& link, DeviceInfo device);
 
     const GameState& state() const { return s_; }
@@ -59,6 +57,10 @@ public:
     bool wipePaint(float x0, float y0, float x1, float y1);
     bool onPaint(float x, float y, bool smallOnly) const;       // is there gloop to wipe at this position?
     void touchBomb(int i);
+    void tapLock(int i);
+    void tapBug();
+    void holdZip(int answer, bool held);
+    void pullZip(int answer, float share);      // while it is held
     void moveGuess(float share);
     void confirmGuess();
     void beginSort();
@@ -67,6 +69,13 @@ public:
     void beginLink(int i);
     void cancelLink();
     void finishLink(int i);
+    void beginOrder(int word);
+    void extendOrder(int word);
+    void endOrder();
+    void holdLetter(int i);     // -1 = let go beside the letters
+    void chooseLetter(int i);
+    void chooseOdd(int i);
+    void chooseFace(int face);
     void chooseCategory(int i);
     void chooseAbility(int i);
     void clearAbility();
@@ -81,6 +90,7 @@ private:
 
     void onTransfer(wire::Transfer&& t);
     void onMessage(const std::string& type, const Json& m);
+    void handle(const std::string& type, const Json& m);
     void runCommand(const Json& m);
     void send(const char* type, Json m, bool gameNamespace = true);
     void go(Screen s);
@@ -101,6 +111,14 @@ private:
     void sendSorting();
     void sendLinking();
     void sendGuess();
+    // Decades (client_decades.cpp)
+    double networkTime() const;     // the console's clock in ticks of 100 ns, 0 = not known yet
+    void tickDecades(float dt);
+    bool onDecades(const std::string& type, const Json& m);
+    void beginEffects(const Json& powerPlays);
+    void block(Challenge& c, bool correct, float seconds);
+    void nextRound();
+    void sendChallenge();
     void sendCategory();
     void sendAbility();
     void fillTargets();
@@ -111,6 +129,9 @@ private:
     double now_ = 0;
     bool haveNow_ = false;
     std::deque<Command> commands_;
+    struct Timed { double tick, since; std::string type; Json msg; };
+    std::deque<Timed> timed_;           // messages that wait for the console's clock
+    double lastSync_ = -100, syncArrived_ = 0, syncTick_ = 0;
     int avatarRequest_ = 0, trackedRequest_ = -1;
     double submitAt_ = 0, continueArrived_ = -100, wipeSoundAt_ = 0;
     std::map<std::string, int> requirements_;

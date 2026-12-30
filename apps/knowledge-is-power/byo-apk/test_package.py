@@ -7,6 +7,7 @@ import zipfile
 
 from PIL import Image
 
+import editions
 import ipa
 import nro
 import vpk
@@ -53,7 +54,7 @@ def main():
     with zipfile.ZipFile(base, "w") as z:
         z.writestr("eboot.bin", b"program")
         z.writestr("sce_sys/param.sfo", sfo)
-    made = zipfile.ZipFile(io.BytesIO(vpk.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a"), ("manifest.json", b"{}")])))
+    made = zipfile.ZipFile(io.BytesIO(vpk.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a"), ("manifest.json", b"{}")], "kip", editions.KIP.titles)))
     assert made.testzip() is None and len(set(made.namelist())) == len(made.namelist()) == 8
     assert made.read("eboot.bin") == b"program" and made.read("kip/tex/a.png") == b"a"
     titles = made.read("sce_sys/param.sfo")
@@ -64,11 +65,13 @@ def main():
         order.append(titles[keys + key:titles.index(b"\0", keys + key)].decode())
         found[order[-1]] = titles[values + at:values + at + length]
         assert length <= room and values + at + room <= len(titles) and at % 4 == 0
-    assert order == sorted(order) and count == 2 + 2 * len(vpk.TITLES)
+    assert order == sorted(order) and count == 2 + 2 * len(editions.KIP.titles)
     assert found["ATTRIBUTE2"] == struct.pack("<I", 12) and found["TITLE"] == b"Name\0" and found["TITLE_16"] == "Wiedza to Potęga\0".encode()
     for name, size in (("icon0.png", (128, 128)), ("livearea/contents/bg0.png", (840, 500)), ("livearea/contents/startup.png", (280, 158))):
         picture = Image.open(io.BytesIO(made.read("sce_sys/" + name)))
         assert (picture.size, picture.mode) == (size, "P"), name
+    for edition in (editions.KIP, editions.DECADES):      # the package has room for so many bytes
+        assert all(len(t.encode()) < 52 for t in edition.titles.values())
     print("pakiet VPK: OK")
 
     base, app = io.BytesIO(), "Payload/KnowledgeIsPower.app/"
@@ -77,7 +80,7 @@ def main():
         program.create_system, program.external_attr = 3, 0o100755 << 16
         z.writestr(program, b"program")
         z.writestr(app + "Info.plist", b"plist")
-    made = zipfile.ZipFile(io.BytesIO(ipa.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a")])))
+    made = zipfile.ZipFile(io.BytesIO(ipa.pack(base.getvalue(), png.getvalue(), [("tex/a.png", b"a")], "kip")))
     assert made.testzip() is None and len(set(made.namelist())) == len(made.namelist()) == 7
     assert made.getinfo(app + "KnowledgeIsPower").external_attr >> 16 == 0o100755
     assert made.read(app + "KnowledgeIsPower") == b"program" and made.read(app + "kip/tex/a.png") == b"a"
@@ -85,7 +88,7 @@ def main():
         picture = Image.open(io.BytesIO(made.read(app + name)))
         assert (picture.size, picture.mode) == ((size, size), "RGB"), name
     try:
-        ipa.pack(png_zip(), png.getvalue(), [])
+        ipa.pack(png_zip(), png.getvalue(), [], "kip")
         raise AssertionError("przyjęto plik bez aplikacji")
     except ValueError:
         pass

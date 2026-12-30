@@ -132,7 +132,7 @@ static void testSession(int loss) {
     // Trivia: answering sends once and returns to the TV screen.
     auto& cl = w.client;
     auto& sv = w.server;
-    sv.send("KnowledgeIsPower.ServerBeginTriviaAnsweringPhase", trivia(1, 20, {{10, 2}, {5, 1}}));
+    sv.send("KnowledgeIsPower.ServerBeginTriviaAnsweringPhase", trivia(1, 20, kDecades ? std::vector<std::pair<int, int>>{{kFreeze, 2}, {kPaint, 2}, {kBomb, 1}} : std::vector<std::pair<int, int>>{{kPaintFreeze, 2}, {kBomb, 1}}));
     w.run(3);
     CHECK(s.screen == Screen::Trivia && s.trivia.iceLayers == 10 && s.trivia.paintLayers == 2 && s.trivia.bombOwner.size() == 6);
     cl.chooseAnswer(2);

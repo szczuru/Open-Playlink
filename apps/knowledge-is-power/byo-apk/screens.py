@@ -3,24 +3,11 @@ import json
 import re
 
 import layout
+import timelines
 import unity
 
 SHARED = "sharedassets1.assets"
-SCREENS = {     # name used by the port: (container, beginning of the object name)
-    "initial": ("Screens", "01 "), "joined": ("Screens", "03 "), "name": ("Screens", "04 "), "trivia": ("Screens", "08 "),
-    "category": ("Screens", "09 "), "power": ("Screens", "10 "), "confirm": ("Screens", "15 "), "avatar": ("Screens", "18 "),
-    "overrule": ("Screens", "19 "), "guess": ("Screens", "20 "), "sorting": ("Screens", "21 "), "linking": ("Screens", "22 "),
-    "holding": ("Screens", "30 "), "tv": ("Screens", "33 "), "continue": ("Screens", "40 "), "help": ("Screens", "41 "),
-    "ip": ("Screens", "45 "), "ps4": ("Screens", "46 "), "back": ("Overlays", "05 "), "frame": ("Overlays", "16 "), "popup": ("Overlays", "19 "),
-    "fact": ("Overlays", "20 PartyGameFact"), "pause": ("Overlays", "35 "), "options": ("Overlays", "37 "), "status": ("Overlays", "50 "),
-    "lost": ("Overlays", "96 "), "topbar": ("ViewTemplates", "TopBarViewTemplate"),
-}
-# Tablet variants, test buttons, the camera, timelines, and visuals that the port places by its own rules.
-DROP = re.compile(r"Tablet|tablet|Debug|PassPlay|PassGame|TabletUI|MobileUI|Version|ArEffects|AR EFFECTS|Timeline|Particle|Sparkle|\(off\)|^FX"
-                  r"|FullScreenArea|TopBarViewTemplate\(Clone\)|^Paint|Conceal|Critter|ScratchPanel|ExplosionEffect|BombBoundary|LiveFeed|"
-                  r"FlashpointsVisual|SwitchedOffForNow|RainbowBackground|^PowerPlayTemplates$|^Effects$|^Layouts$|^FaceGuide$|Marketing|Prototype")
 KINDS = {"UIWidget": 1, "UISprite": 2, "UITexture": 3, "UILabel": 4}
-SUNBURST, SPIRAL, CIRCLE, GLITTER, ADDITIVE = {22, 10}, {32, 8}, {45}, {49}, {36}
 # Pictures that the tool writes under their own names anyway.
 KNOWN = [(r"avatarWithOutline_(\w+)", r"avatar_\1"), (r"(door_\d+|door_glitter_\d+)", r"\1"), (r"avatarNoOutline_(\w+)", r"plain_\1"),
          (r"avatarGlitterOutline_(\w+)", r"glitter_\1"), (r"mainLogoNoGlitter_(\w+)", "logo_en")]
@@ -54,9 +41,16 @@ def short(values, digits=2):
 
 
 class Exporter:
-    def __init__(self, game):
-        self.game = game
+    def __init__(self, game, edition):
+        self.game, self.edition, self.marks = game, edition, {}
         self.scene = layout.Scene(game)
+        self.palette_of = {}        # node -> [number of a colour in the palette of the current room, keeps its own alpha]
+        for cls, n, body in self.scene.behaviours.values():
+            if cls == "SetColourView":
+                r = unity.Reader(body)
+                target, kind, _, _, keep = r.unpack("iq")[1], r.unpack("i"), r.unpack("B"), r.align(), r.unpack("B")
+                if target in self.scene.behaviours:
+                    self.palette_of[self.scene.behaviours[target][1]] = [kind, int(keep)]
         self.root = next(n for n in self.scene.transforms.values() if n.name == "NGUIRoot")
         self.root.pos, self.root.scale, self.root.parent = [0.0, 0.0], (1.0, 1.0), None
         self.scene.resolve(self.root)
@@ -81,14 +75,15 @@ class Exporter:
         if ref not in self.numbers:
             m = read_material(self.game.file(ref[0]).reader(ref[1]))
             f, c, s, out = m["floats"], m["colours"], m["shader"], None
-            if s in SUNBURST | SPIRAL:
+            kinds = self.edition.shaders
+            if s in kinds["sunburst"] | kinds["spiral"]:
                 out = {"k": "rays", "n": round(f["_NumSegments"]), "a": short(c["_ColorA"], 3), "b": short(c["_ColorB"], 3)}
-                if s in SPIRAL:
+                if s in kinds["spiral"]:
                     out["curve"], out["twist"] = round(f["_Curve"], 3), round(f["_CentralTwist"], 3)
-            elif s in CIRCLE:
+            elif s in kinds["circle"]:
                 out = {"k": "circle", "in": f["_InnerRadius"], "out": f["_OuterRadius"], "stretch": round(f["_Stretch"], 3),
                        "o": short(c["_Centre"][:2], 3), "a": short(c["_ColorA"], 3), "b": short(c["_ColorB"], 3), "c": short(c["_ColorC"], 3)}
-            elif s in GLITTER:
+            elif s in kinds["glitter"]:
                 out = {"k": "glitter"}
             if out:
                 self.materials.append(out)
@@ -110,10 +105,14 @@ class Exporter:
         return file
 
     def node(self, n):
-        children = [c for c in (self.node(c) for c in n.children if not DROP.search(c.name)) if c]
+        children = [c for c in (self.node(c) for c in n.children if not self.edition.drop.search(c.name)) if c]
         if not children and not n.kind:
             return None
         o = {"n": n.name}
+        if n in self.marks:
+            o["I"] = self.marks[n]      # moved by a timeline
+        if n in self.palette_of:
+            o["q"] = self.palette_of[n]
         if not n.active and not n.name.lower().startswith("mobile"):     # the app switches the phone variant on
             o["a"] = 0
         if any(n.pos):
@@ -149,6 +148,9 @@ class Exporter:
                 o["i"], o["o"] = short((d["inner"], d["outer"]), 3), short((d["cx"], d["cy"]), 3)
         if kind == 2:
             o["g"] = "%s:%s" % (self.atlas(d["atlas"]), d["sprite"])
+            mode, _, _, dodge, adds = d["tangent"]
+            if mode == 2 and "Versatile" in o["g"] and (dodge or adds):      # how the colour is applied: added, or as a colour dodge
+                o["T"] = 2 if dodge else 1
         elif kind == 3:
             t, m = self.texture(d["texture"]), self.material(d["material"])
             if t:
@@ -175,12 +177,24 @@ class Exporter:
 
     def export(self):
         out = {"format": 1, "screens": {}}
-        for name, (where, begins) in SCREENS.items():
+        if self.edition.timelines:
+            out["timelines"] = {}
+        for name, (where, begins, *part) in self.edition.screens.items():
             parent = next(c for c in self.root.children if c.name == where)
             n = next((c for c in parent.children if c.name.startswith(begins)), None)
             if n is None:
                 raise KeyError("brak ekranu " + begins)
+            for step in part:       # a visual inside the screen
+                n = n.find(step)
+                if n is None:
+                    raise KeyError("brak elementu " + step)
             n.active = True
+            if self.edition.timelines:
+                out["timelines"][name] = timelines.collect(self.scene, n, self.marks)
             out["screens"][name] = self.node(n)
         out["materials"] = self.materials
+        for cls, n, body in self.scene.behaviours.values():
+            if cls == "PartyGameColourProvider":        # colours of every room and activity
+                r = unity.Reader(body)
+                out["palette"] = [[r.unpack("i")] + short(r.unpack("28f"), 4) for _ in range(r.unpack("i"))]
         return json.dumps(out, separators=(",", ":"), ensure_ascii=False).encode("utf-8")

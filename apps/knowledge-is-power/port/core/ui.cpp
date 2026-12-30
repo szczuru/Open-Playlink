@@ -28,8 +28,15 @@ Ui::Ui(Client& client, Assets& assets, Discovery& discovery, IHost& host)
 // --- input ------------------------------------------------------------------
 
 const Ui::Region* Ui::hit(float x, float y) const {
-    for (size_t i = regions_.size(); i-- > 0;) if (regions_[i].r.has(x, y)) return &regions_[i];
-    return nullptr;
+    const Region* found = nullptr;
+    auto far = [&](const Region& r) { return std::hypot(x - r.r.x - r.r.w / 2, y - r.r.y - r.r.h / 2); };
+    for (size_t i = regions_.size(); i-- > 0;) {
+        const Region& r = regions_[i];
+        if (!r.r.has(x, y) || (found && r.kind != ZipHead)) continue;
+        if (!found || far(r) < far(*found)) found = &r;     // the areas of neighbouring sliders overlap
+        if (found->kind != ZipHead) break;
+    }
+    return found;
 }
 
 bool Ui::pressed(Kind k, int i) const {
@@ -40,7 +47,7 @@ bool Ui::pressed(Kind k, int i) const {
 void Ui::down(int finger, float x, float y) {
     const Region* r = hit(x, y);
     const auto& s = client_.state();
-    if (s.screen == Screen::Trivia && (r ? r->kind == AnswerButton : !menu_ && !s.paused && !s.popup.open && !s.factOpen)) {
+    if (s.screen == Screen::Trivia && (r ? r->kind == AnswerButton || r->kind == ZipHead : !menu_ && !s.paused && !s.popup.open && !s.factOpen)) {
         // Gloop catches every finger that lands on it. Next to a clean answer only the small splats do.
         bool clean = r && r->index < (int)s.trivia.paint.size() && s.trivia.paint[r->index] == 0;
         if (client_.onPaint(x, y, clean)) {
@@ -51,6 +58,7 @@ void Ui::down(int finger, float x, float y) {
     }
     if (!r) return;
     Finger f{r->kind, r->index, r->r, x, y, x, y, x};
+    progress_ = now_;
     switch (f.kind) {
     case AnswerButton:
         if (f.index < (int)s.trivia.ice.size() && s.trivia.ice[f.index] > 0) { client_.tapIce(f.index); f.kind = Shield; }
@@ -60,6 +68,12 @@ void Ui::down(int finger, float x, float y) {
     case SortCard: client_.beginSort(); break;
     case LinkCard: client_.beginLink(f.index); break;
     case Start: client_.holdStart(true); break;
+    case LockTouch: client_.tapLock(f.index); break;
+    case BugTouch: client_.tapBug(); break;
+    case ZipHead: client_.holdZip(f.index, true); f.frameX = s.trivia.zips[f.index].share; break;
+    case OrderWord: client_.beginOrder(f.index); break;
+    case LetterKey: client_.holdLetter(f.index); break;
+    case Prism: prismSpeed_ = 0; prismSnap_ = -1; prismFrom_ = prism_; break;
     default: break;
     }
     fingers_[finger] = f;
@@ -77,6 +91,16 @@ void Ui::move(int finger, float x, float y) {
         const Rect& r = slider_.w > 0 ? slider_ : kSlider;
         client_.moveGuess((x - r.x) / r.w);
     }
+    if (f.kind == ZipHead && f.index < (int)client_.state().trivia.zips.size()) {
+        float ax, ay;
+        rules::zipAcross(client_.state().trivia.zips[f.index].direction, ax, ay);
+        client_.pullZip(f.index, f.frameX + ((x - f.x0) * ax - (y - f.y0) * ay) / kUnit / (2 * (ax * ax + ay * ay)));
+    }
+    if (f.kind == OrderWord) {
+        const Region* r = hit(x, y);
+        if (r && r->kind == OrderWord) client_.extendOrder(r->index);
+    }
+    if (f.kind == Prism) prism_ = prismFrom_ + (x - f.x0) / kUnit / kPrismDepth * 57.29578f;      // the side in front follows the finger
     if (f.kind == Character && std::hypot(x - f.x0, y - f.y0) > 30) f.kind = Wheel;
     if (f.kind == Wheel) wheel_ = std::clamp(wheel_ + (py - y) / kUnit / 1610 * 57.29578f, -15.6f, 15.6f);
     if (f.kind == AnswerButton && !f.r.has(x, y) && client_.onPaint(x, y, false)) {
@@ -117,6 +141,16 @@ void Ui::up(int finger, float x, float y) {
         return;
     }
     case Start: client_.holdStart(false); return;
+    case ZipHead: client_.holdZip(f.index, false); return;
+    case OrderWord: client_.endOrder(); return;
+    case LetterKey: if (inside) client_.chooseLetter(f.index); else client_.holdLetter(-1); return;
+    case Prism:
+        if (std::hypot(x - f.x0, y - f.y0) < 20) {
+            const Rect front{960 - 262 * kUnit, 540 - 115 * kUnit, 525 * kUnit, 330 * kUnit};
+            if (front.has(x, y)) client_.chooseFace(frontFace(false));
+        } else prismSpeed_ = prismThrown_ = f.speed / kUnit / kPrismDepth * 57.29578f;
+        return;
+    case OddAnswer: if (inside) client_.chooseOdd(f.index); return;
     default: if (inside) click(f.kind, f.index);
     }
 }
@@ -230,6 +264,7 @@ void Ui::update(double now) {
     now_ = now;
     if (!stageTried_) { stageTried_ = true; stage_.load(assets_); }
     for (auto& f : fingers_) {
+        if (f.second.kind == ZipHead) continue;     // keeps its starting point there
         if (dt > 0) f.second.speed = 0.5f * f.second.speed + 0.5f * (f.second.x - f.second.frameX) / dt;
         f.second.frameX = f.second.x;
     }
@@ -246,8 +281,10 @@ void Ui::update(double now) {
         fingers_.clear();
         sortX_ = 0;
         sortDone_ = -10;
+        progress_ = now;
         if (s.screen == Screen::Trivia) setupBombs();
     }
+    if (kDecades) updateDecades(dt);
     if (s.screen == Screen::Trivia && !s.paused && !s.sent)
         for (size_t i = 0; i < bombs_.size(); ++i) {
             if (i < s.trivia.bombBlockUntil.size() && s.trivia.bombBlockUntil[i] > 0) continue;
@@ -312,7 +349,7 @@ void Ui::drawOwnPortrait(ICanvas& c, float size) {
 void Ui::drawInitial(ICanvas& c) {
     std::string logo = "tex/logo_" + assets_.language() + ".png";
     if (!c.image(logo, {560, 50, 800, 430}) && !c.image("tex/logo_en.png", {560, 50, 800, 430}))
-        c.text(Font::Title, "KIP", {560, 90, 800, 300}, 220, kWhite);
+        c.text(Font::Title, kDecades ? "KIP 2" : "KIP", {560, 90, 800, 300}, 220, kWhite);
     if (!assets_.present())
         c.text(Font::Body, t(assets_.wrongFormat() ? "Port_WrongAssets" : "Port_NoAssets"), {260, 390, 1400, 130}, 36, kYellow);
     auto status = client_.link().status();
@@ -444,6 +481,7 @@ void Ui::drawTrivia(ICanvas& c) {
     const auto& s = client_.state();
     const auto& q = s.trivia;
     for (int i = 0; i < (int)q.answers.size() && i < 4; ++i) {
+        if (kDecades && q.hidden[i]) continue;
         Rect r = answerRect(i);
         bool held = pressed(AnswerButton, i) && !q.consumed[i];
         std::string text = withHoles(q.answers[i].text, q.redacted[i]);
@@ -454,6 +492,7 @@ void Ui::drawTrivia(ICanvas& c) {
         region(r, AnswerButton, i);
     }
     drawPaint(c);
+    if (kDecades) drawEffects(c);
     // The bar with the question lies above the gloop.
     c.round({0, 0, 1920, rules::kTopBar}, 0, mix(client_.state().background, {0.05f, 0.04f, 0.1f, 1}, 0.6f));
     c.text(Font::Title, q.text, {50, 4, 1820, 78}, 46, kWhite);
@@ -741,6 +780,7 @@ void Ui::draw(ICanvas& c) {
     case Screen::PowerPlay: drawPowerPlay(c); break;
     case Screen::Overrule: drawOverrule(c); break;
     case Screen::Continue: drawPrompt(c); break;
+    case Screen::Ordering: case Screen::MissingLetter: case Screen::OddOneOut: case Screen::Matching: drawChallenge(c); break;
     default: drawHolding(c);
     }
     drawOverlays(c);

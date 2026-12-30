@@ -1,0 +1,31 @@
+{
+  "id": "knowledge-is-power-decades",
+  "name": "Knowledge is Power: Decades",
+  "localName": "Wiedza to Potęga: Dekady",
+  "version": "1.0",
+  "package": "com.playstation.kipdecades",
+  "apkVersion": "1.4",
+  "tool": "../knowledge-is-power/byo-apk",
+  "module": "decades_assets",
+  "steps": 201,
+  "targets": {
+    "switch": {
+      "runtime": "../knowledge-is-power/port/platform/switch/decades.nro",
+      "output": "zip",
+      "status": "untested"
+    },
+    "vita": {
+      "runtime": "../knowledge-is-power/port/platform/vita/decades.vpk",
+      "output": "vpk",
+      "steps": 201,
+      "status": "untested"
+    },
+    "ios": {
+      "runtime": "../knowledge-is-power/port/platform/ios/decades.ipa",
+      "output": "ipa",
+      "steps": 201,
+      "status": "untested"
+    },
+    "new3ds": null
+  }
+}

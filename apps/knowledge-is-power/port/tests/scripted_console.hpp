@@ -131,6 +131,8 @@ struct Server {
     int count(const char* type) const { int n = 0; for (auto& g : got) n += g["TypeString"].asString() == type; return n; }
 };
 
+static const char* const kTestAvatar = kDecades ? "ROCKER" : "COWGIRL";
+
 struct World {
     Net net;
     Port a{net}, b{net};
@@ -148,7 +150,7 @@ struct World {
         handshake();
     }
     void handshake() {      // what the console sends once the connection stands
-        server.send("InterfaceVersionMessage", Json::object().set("InterfaceVersion", Client::kInterfaceVersion));
+        server.send("InterfaceVersionMessage", Json::object().set("InterfaceVersion", kInterfaceVersion));
         server.send("SessionStateMessage", Json::object().set("SessionID", 5));
         run(4);
         CHECK(server.last("ClientRequestPlayerIDMessage") && (*server.last("ClientRequestPlayerIDMessage"))["UID"].asString() == "test-uid");
@@ -164,14 +166,14 @@ struct World {
         command(31);
         run(3);
         client.submitName("Żółw");
-        client.selectAvatar("COWGIRL");
+        client.selectAvatar(kTestAvatar);
         client.lockAvatar();
         run(3);
         const Json* r = server.last("KnowledgeIsPower.ClientRequestAvatarMessage");
-        CHECK(r && (*r)["Request"].asBool() && (*r)["AvatarID"].asString() == "COWGIRL");
+        CHECK(r && (*r)["Request"].asBool() && (*r)["AvatarID"].asString() == kTestAvatar);
         if (!r) return;
         server.send("KnowledgeIsPower.ServerAvatarRequestResponseMessage",
-            Json::object().set("RequestID", (*r)["RequestID"].asString()).set("AvatarID", "COWGIRL").set("Available", true));
+            Json::object().set("RequestID", (*r)["RequestID"].asString()).set("AvatarID", kTestAvatar).set("Available", true));
         run(3);
         CHECK(client.state().screen == Screen::ConfirmProfile);
         client.confirmProfile();
@@ -179,7 +181,7 @@ struct World {
         CHECK(!server.last("ClientPlayerProfileMessage"));
         run(3);
         const Json* p = server.last("ClientPlayerProfileMessage");
-        CHECK(p && (*p)["uppercasePlayerName"].asString() == "ŻÓŁW" && (*p)["playerCardId"].asString() == "COWGIRL");
+        CHECK(p && (*p)["uppercasePlayerName"].asString() == "ŻÓŁW" && (*p)["playerCardId"].asString() == kTestAvatar);
         double sent = now;
         while (server.images.empty() && now < sent + 15) run(0.1);
         const Json* image = server.last("ClientImageResourceContentTransferMessage");

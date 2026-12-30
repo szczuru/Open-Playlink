@@ -370,6 +370,26 @@ bool GpuCanvas::place(const std::string& name, const Quad& q, Colour tint, const
     return true;
 }
 
+bool GpuCanvas::triangles(const std::string& name, const Corner* c, int count, Colour tint) {
+    if (soft_) return SoftCanvas::triangles(name, c, count, tint);
+    const std::string key = (Key('m') << name).s;
+    const Texture* t = find(key);
+    if (!t) {
+        const Image* im = load(name);
+        if (!im) return false;
+        Texture n;
+        n.w = im->w; n.h = im->h;
+        n.id = upload(n.w, n.h, im->px.data(), n.w);
+        t = &keep(key, n);
+    }
+    for (int i = 0; i + 2 < count; i += 3) {
+        const Vertex v[3] = {{c[i].x * scale_, c[i].y * scale_, c[i].u, c[i].v}, {c[i + 1].x * scale_, c[i + 1].y * scale_, c[i + 1].u, c[i + 1].v},
+                             {c[i + 2].x * scale_, c[i + 2].y * scale_, c[i + 2].u, c[i + 2].v}};
+        polygon(t->id, v, 3, rgba(tint), false);
+    }
+    return true;
+}
+
 // --- text -------------------------------------------------------------------
 
 void GpuCanvas::text(Font f, const std::string& utf8, Rect box, float size, Colour c, Align align) {
@@ -396,7 +416,7 @@ bool GpuCanvas::turning(const Widget& w, const Affine& m, Colour tint) {
     const Material& q = w.material;
     const float unit = std::hypot(m.a, m.b) * scale_, half = std::max(1.f, std::max(w.w, w.h) / 2);
     const bool big = w.w * std::hypot(m.a, m.b) >= 1500;        // fills the screen, whatever its type
-    if (unit <= 0 || !w.mask.empty() || q.segments <= 0 || (!big && (w.type != Widget::Fan || w.centreX != 0.5f || w.centreY != 0.5f || w.w != w.h))) return false;
+    if (unit <= 0 || !w.mask.empty() || (q.segments <= 0 && q.curve == 0) || (!big && (w.type != Widget::Fan || w.centreX != 0.5f || w.centreY != 0.5f || w.w != w.h))) return false;
 
     const std::string stripes = (Key('s') << q.a << q.b).s;
     const Texture* t = find(stripes);
@@ -441,8 +461,9 @@ bool GpuCanvas::turning(const Widget& w, const Affine& m, Colour tint) {
             from = reach = 0;
             for (int i = 0; i < 4; ++i) reach = std::max(reach, std::hypot((i & 1 ? bx1 : bx0) - ox * scale_, (i >> 1 ? by1 : by0) - oy * scale_) / unit);
             reach *= 1.01f;             // the rim is made of straight pieces
+            if (q.segments <= 0) reach = std::min(reach, half * w.outer);
         }
-        const int around = std::clamp((int)std::ceil(q.segments * 2), big ? 48 : 96, 192), rings = q.curve != 0 ? 32 : 10;
+        const int around = std::clamp((int)std::ceil(q.segments * 2), big && q.segments > 0 ? 48 : 96, 192), rings = q.curve != 0 ? 32 : 10;
         auto corner = [&](int ring, int step, float base) {
             const float r = from + (reach - from) * std::pow((float)ring / rings, 1.5f), angle = step * 6.2831853f / around;
             Vertex v;
@@ -771,7 +792,7 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
         key << w.picture << w.type << w.pivot << w.flip;
         key.real(w.w, 10).real(w.h, 10).real(sx, 1e4f).real(sy, 1e4f);
         t = &grained(key.s, c, w, sx, sy);
-    } else t = &source(c, w.light, rounded ? std::min(0.5f, w.radius / w.w) : 0, rounded ? std::min(0.5f, w.radius / w.h) : 0);
+    } else t = &source(c, w.light && !w.adds, rounded ? std::min(0.5f, w.radius / w.w) : 0, rounded ? std::min(0.5f, w.radius / w.h) : 0);
     if (!t->id) return true;
     if (turned && t->sharp && !t->flat) return false;       // needs smooth edges, which the chip does not make
 
@@ -856,7 +877,7 @@ void GpuCanvas::widget(const Widget& w, const Affine& m, Colour tint) {
     const bool filling = !label && w.type == Widget::Filled && w.fill < 1;
 
     Key look('l');
-    look << (int)w.kind << w.pivot << (w.grey | w.light << 1);
+    look << (int)w.kind << w.pivot << (w.grey | w.light << 1 | w.adds << 2);
     look.real(w.w, 10).real(w.h, 10);
     if (label) {
         look << w.text << w.size << w.align << w.overflow << w.lines << w.effect;

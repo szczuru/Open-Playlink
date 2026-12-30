@@ -20,15 +20,21 @@ jobs:
       - name: Protocol and game logic
         run: |
           cd port
-          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address tests/test_core.cpp core/*.cpp -o /tmp/test_core
-          /tmp/test_core
+          for edition in KIP_FIRST KIP_DECADES; do
+            g++ -std=c++17 -O1 -Wall -Wextra -D$edition -fsanitize=undefined,address tests/test_core.cpp core/*.cpp -o /tmp/test_core
+            /tmp/test_core
+          done
       - name: Screens without assets
         run: |
           cd port
-          g++ -std=c++17 -O2 tests/screens.cpp core/*.cpp platform/common/soft_canvas.cpp platform/common/gpu_canvas.cpp platform/common/mixer.cpp platform/common/photo.cpp platform/common/face.cpp platform/common/props.cpp -pthread -o /tmp/screens
           mkdir -p /tmp/empty /tmp/shots
-          /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
-          /tmp/screens /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
+          build() { g++ -std=c++17 -O2 -D$1 tests/$2.cpp core/*.cpp platform/common/{soft_canvas,gpu_canvas,mixer,photo,face,props}.cpp -pthread -o /tmp/$2; }
+          build KIP_FIRST screens
+          build KIP_DECADES screens_decades
+          for program in screens screens_decades; do
+            /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
+            /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
+          done
       - name: Icon tool
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r byo-apk/requirements.txt
@@ -40,10 +46,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4
+      - run: make -C apps/knowledge-is-power/port/platform/switch -j4 EDITION=decades
       - uses: actions/upload-artifact@v4
         with:
           name: knowledge-is-power-switch
-          path: apps/knowledge-is-power/port/platform/switch/kip.nro
+          path: apps/knowledge-is-power/port/platform/switch/*.nro
           if-no-files-found: error
 
   vita:
@@ -52,10 +59,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4
+      - run: make -C apps/knowledge-is-power/port/platform/vita -j4 EDITION=decades
       - uses: actions/upload-artifact@v4
         with:
           name: knowledge-is-power-vita
-          path: apps/knowledge-is-power/port/platform/vita/kip.vpk
+          path: apps/knowledge-is-power/port/platform/vita/*.vpk
           if-no-files-found: error
 
   ios:
@@ -63,10 +71,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4
+      - run: make -C apps/knowledge-is-power/port/platform/ios -j4 EDITION=decades
       - uses: actions/upload-artifact@v4
         with:
           name: knowledge-is-power-ios
-          path: apps/knowledge-is-power/port/platform/ios/kip.ipa
+          path: apps/knowledge-is-power/port/platform/ios/*.ipa
           if-no-files-found: error
 
   # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.

@@ -10,13 +10,24 @@ include $(DEVKITPRO)/libnx/switch_rules
 # Homebrew build of the Switch port. Run `make` here with DEVKITPRO set.
 # No icon is set on purpose: the project contains no artwork of the original game.
 # byo-apk (--nro) and the web page add the one from the user's own APK.
+# `make EDITION=decades` builds the sequel, "Knowledge is Power: Decades".
+export EDITION
+ifeq ($(EDITION),decades)
+TARGET		:=	decades
+BUILD		:=	build-decades
+APP_TITLE	:=	Knowledge is Power: Decades
+APP_FOLDER	:=	knowledge-is-power-decades
+DEFINES		+=	-DKIP_DECADES
+else
 TARGET		:=	kip
 BUILD		:=	build
 APP_TITLE	:=	Knowledge is Power
+APP_FOLDER	:=	knowledge-is-power
+endif
 APP_AUTHOR	:=	Open-Playlink
 # The version is in app.json (at most 15 characters).
 ifneq ($(BUILD),$(notdir $(CURDIR)))
-APP_VERSION	:=	$(shell sed -n 's/^  "version": "\([0-9.]*\)".*/\1/p' $(CURDIR)/../../../app.json)
+APP_VERSION	:=	$(shell sed -n 's/^  "version": "\([0-9.]*\)".*/\1/p' $(CURDIR)/../../../../$(APP_FOLDER)/app.json)
 ifeq ($(strip $(APP_VERSION)),)
 $(error "No version in app.json")
 endif

@@ -22,6 +22,7 @@ struct IHost {      // services of the platform
 const char* pictureOf(const std::string& avatar);      // its name in the file names, or null
 
 class Ui {
+    friend struct UiProbe;      // tests
 public:
     Ui(Client& client, Assets& assets, Discovery& discovery, IHost& host);
 
@@ -48,9 +49,14 @@ private:
         Continue, Start, Fact, AnswerButton, BombTouch, Slider, GuessConfirm, SortCard, LinkCard, CategoryDoor,
         AbilityCard, AbilityBack, Target, AbilityConfirm, PowerPick, MenuLeave, MenuExit, MenuCancel, Shield, Wipe, Language, LanguageMenu,
         OpenConsoles, OpenHelp, OpenAddress, AddressConnect, PageBack, OpenMenu, Reconnect, Unroll, Wheel, Mute, Shoot, Retake, PhotoNext, NoPhoto,
+        LockTouch, BugTouch, ZipHead, OrderWord, LetterKey, OddAnswer, Prism,         // Decades
     };
     struct Region { Rect r; Kind kind; int index; };
     struct Finger { Kind kind; int index; Rect r; float x0, y0, x, y, frameX = 0, speed = 0; };
+    struct Drift { float x, y, tx, ty, turn, spin; };      // a letter that wanders about
+    struct Shine { int now, next; float t; bool changing; };    // a colour that changes, numbers of a table
+    struct Ring { Colour a, b; };
+    struct Spark { float x, y, dx, dy, turn, spin; };
     struct Bomb { float x, y, dx, dy; };       // from the middle of the answering area, original units
 
     void click(Kind k, int i);
@@ -107,6 +113,34 @@ private:
     void originalPrompt();
     void originalHolding();
     void originalOverlays(ICanvas& c);
+
+    // Decades (ui_decades.cpp)
+    void enter(Node& n, const std::string& name);       // colours of the room, animation with which a screen begins
+    void play(Node& n, const char* screen, const char* path, float t);
+    float seen() const { return (float)(now_ - screenSeen_); }
+    Colour room(int kind) const;
+    void drawRings(ICanvas& c);
+    void updateDecades(float dt);
+    void drawLetters(ICanvas& c, int answer, const Widget& label, const Affine& m, Colour ink, bool coloured);
+    void drawFloor(ICanvas& c);
+    void drawZips(ICanvas& c);
+    void drawLocks(ICanvas& c);
+    void drawBug(ICanvas& c);
+    void drawLights(ICanvas& c);
+    void drawPrism(ICanvas& c);
+    void counter(Node& n, int left);
+    void originalOrdering(ICanvas& c);
+    void originalLetters();
+    void originalOdd();
+    void originalMatching(ICanvas& c);
+    void originalBefore();
+    void originalHint();
+    void powerPicture(Node& slot, const Ability& a);
+    std::string powerName(const Ability& a) const;
+    std::string powerText(const Ability& a) const;
+    void drawEffects(ICanvas& c);           // plain ones, without the assets
+    void drawChallenge(ICanvas& c);
+    int frontFace(bool thrown) const;
     static Rect answerRect(int i);
     void join(uint32_t ip) { lastIp_ = ip; page_ = Page::Main; client_.connect(ip); }
 
@@ -132,6 +166,18 @@ private:
     double sortDone_ = -10;
     double flash_ = -10;                    // when the photo was taken
     Rect slider_;
+    // Decades
+    std::vector<Drift> drift_[4];
+    std::vector<Shine> tiles_[4], inks_[4];
+    std::vector<Spark> sparks_;
+    float lightTurn_ = 0;
+    Ring ringNow_{}, ringOld_{};
+    double ringSince_ = -10;
+    float prism_ = 0, prismSpeed_ = 0, prismThrown_ = 0, prismSnap_ = -1, prismFrom_ = 0, prismTo_ = 0;    // degrees
+    std::vector<std::pair<float, float>> strip_;     // the ribbon behind the finger, units from the middle
+    float stripEaten_ = 0, stripSpeed_ = 0;
+    bool stripHeld_ = false, stripFromStart_ = false;
+    double progress_ = 0;                   // last time the player did something
     std::string notice_;
     double noticeUntil_ = 0;
 };

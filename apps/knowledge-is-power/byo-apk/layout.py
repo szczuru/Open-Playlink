@@ -45,6 +45,8 @@ class Scene:
     def __init__(self, game, name="level1"):
         self.game, self.file, self.nodes = game, game.file(name), {}
         self.transforms, self.behaviours = {}, {}
+        # The sequel has a newer NGUI: the material belongs to every widget, panels have two more fields.
+        self.newer = b"\0generateUV2\0" in game.raw("Managed/Metadata/global-metadata.dat")
         names, f = script_names(game), self.file
         objects = {}
         for p in f.of_class(unity.GAME_OBJECT):
@@ -98,20 +100,24 @@ class Scene:
         n.anchors, n.kind = self.rect(r), cls if enabled else "UIWidget"
         n.colour = r.unpack("4f")
         n.pivot, n.w, n.h, n.depth = r.unpack("4i")
+        material = self.ref(r) if self.newer else None
         r.unpack("2i")
         n.keep_aspect, n.aspect = r.unpack("if")
         d = n.data
         if cls in ("UISprite", "UITexture"):
             d["type"], d["dir"], d["fill"], d["invert"], d["flip"], d["gradient"] = r.unpack("iifiii")
             d["top"], d["bottom"] = r.unpack("4f"), r.unpack("4f")
-            r.pos += 9 * 4
+            r.pos += 4 * 4
+            d["tangent"] = (r.unpack("i"), *r.unpack("4f"))
             d["radius"], d["fidelity"], d["sides"], d["inner"], d["outer"], d["box"], d["cx"], d["cy"] = r.unpack("3i2fi2f")
             r.pos += 8 * 4
             if cls == "UISprite":
                 d["atlas"], d["sprite"], d["centre"] = self.ref(r), r.string(), r.unpack("i")
             else:
                 d["uv"] = r.unpack("4f")
-                d["texture"], d["material"], d["shader"] = self.ref(r), self.ref(r), self.ref(r)
+                d["texture"] = self.ref(r)
+                d["material"] = material if self.newer else self.ref(r)
+                d["shader"] = self.ref(r)
                 d["border"] = r.unpack("4f")
         elif cls == "UILabel":
             r.unpack("i")
@@ -122,13 +128,13 @@ class Scene:
             r.unpack("i")
             d["effect_distance"] = r.unpack("2f")
             d["overflow"] = r.unpack("i")
-            r.pos += 5 * 4 + 32
+            r.pos += 4 + (0 if self.newer else 12) + 4 + 32
             d["spacing"] = r.unpack("2i")
 
     def panel(self, n, r):
         n.anchors = self.rect(r)
         tail = r.data[r.pos:]
-        alpha_at = 8 * 4 + 4        # flags, render queue, clip texture
+        alpha_at = 8 * 4 + 4 + (8 if self.newer else 0)        # flags, render queue, clip texture
         n.panel_alpha, clipping = struct.unpack_from("<fi", tail, alpha_at + 12 - 0)
         n.data["clipping"] = clipping
         x, y, w, h, sx, sy = struct.unpack_from("<6f", tail, alpha_at + 20)

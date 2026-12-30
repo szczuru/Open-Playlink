@@ -6,10 +6,6 @@ import io
 import struct
 import zipfile
 
-ASSETS = "kip/"     # read by the port as app0:kip/
-# The name of the app where it was translated, by the number of the system language. The rest use the English one.
-TITLES = {3: "Saber es Poder", 4: "Wissen ist Macht", 5: "Sapere è Potere", 7: "Saber é Poder", 8: "Знание - сила",
-          16: "Wiedza to Potęga", 17: "Conhecimento é Poder"}
 TEMPLATE = b"""<?xml version="1.0" encoding="utf-8"?>
 <livearea style="a1" format-ver="01.00" content-rev="1">
   <livearea-background><image>bg0.png</image></livearea-background>
@@ -43,8 +39,8 @@ def artwork(picture):
     yield "sce_sys/livearea/contents/template.xml", TEMPLATE
 
 
-def with_titles(sfo):
-    """param.sfo with the names of the app in other languages."""
+def with_titles(sfo, titles):
+    """param.sfo with the names of the app in other languages: number of the system language -> name."""
     magic, version, keys, values, count = struct.unpack_from("<4s4I", sfo)
     if magic != b"\0PSF":
         raise ValueError("uszkodzony plik param.sfo")
@@ -53,7 +49,7 @@ def with_titles(sfo):
         key, kind, length, room, at = struct.unpack_from("<2H3I", sfo, 20 + 16 * i)
         name = sfo[keys + key:sfo.index(b"\0", keys + key)].decode()
         entries[name] = (kind, length, sfo[values + at:values + at + room])
-    for language, title in TITLES.items():
+    for language, title in titles.items():
         text = title.encode("utf-8") + b"\0"
         for name, room in (("TITLE_%02d" % language, 128), ("STITLE_%02d" % language, 52)):
             entries[name] = (0x0204, len(text), text.ljust(room, b"\0"))
@@ -67,16 +63,16 @@ def with_titles(sfo):
     return struct.pack("<4s4I", magic, version, keys, keys + len(names), len(entries)) + index + names + data
 
 
-def pack(package, picture, assets):
-    """The VPK with artwork and (relative path, bytes) of every asset."""
+def pack(package, picture, assets, folder, titles):
+    """The VPK with artwork and (relative path, bytes) of every asset, read by the port as app0:folder/."""
     new = dict(artwork(picture))
-    new.update((ASSETS + path, data) for path, data in assets)
+    new.update((folder + "/" + path, data) for path, data in assets)
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(package)) as old, zipfile.ZipFile(out, "w") as z:
         if "eboot.bin" not in old.namelist():
             raise ValueError("to nie jest pakiet VPK")
         if "sce_sys/param.sfo" in old.namelist():
-            new["sce_sys/param.sfo"] = with_titles(old.read("sce_sys/param.sfo"))
+            new["sce_sys/param.sfo"] = with_titles(old.read("sce_sys/param.sfo"), titles)
         for name in old.namelist():
             if name not in new and not name.endswith("/"):
                 z.writestr(name, old.read(name), zipfile.ZIP_DEFLATED)

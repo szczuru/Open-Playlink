@@ -25,6 +25,7 @@ public:
     bool place(const std::string& name, const Quad& q, Colour tint, const WipeTable* wiped, const std::string& face) override;
     void text(Font f, const std::string& s, Rect box, float size, Colour c, Align a) override;
     void widget(const Widget& w, const Affine& m, Colour tint) override;
+    bool triangles(const std::string& name, const Corner* corners, int count, Colour tint) override;
 
 private:
     using Vertex = Gpu::Vertex;

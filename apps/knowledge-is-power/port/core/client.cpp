@@ -18,7 +18,11 @@ enum Disconnect { kGameFull = 2, kFailed = 3, kRejected = 4, kVersion = 5, kOnly
 
 const std::vector<std::string>& Client::avatars() {
     static const std::vector<std::string> ids = {
+#ifdef KIP_DECADES
+        "HIP_HOP", "COUNTRY", "ROCKER", "ELECTRO", "FASHION", "GAMER", "FUTURE", "POPCORN"};
+#else
         "MOUNTAINEER", "HOTDOGMAN", "SPACEMAN", "MAGICIAN", "COWGIRL", "GOFF", "SCIENTIST", "LOVER"};
+#endif
     return ids;
 }
 
@@ -58,6 +62,7 @@ void Client::resetGame() {
     s_.playerId = playerId;
     s_.slot = slot;
     commands_.clear();
+    timed_.clear();
     submitAt_ = 0;
     trackedRequest_ = -1;
 }
@@ -65,6 +70,8 @@ void Client::resetGame() {
 void Client::popup(int message) {
     resetGame();
     s_.playerId = s_.slot = -1;
+    lastSync_ = -100;
+    syncArrived_ = syncTick_ = 0;
     requirements_.clear();
     received_.clear();
     images_.clear();
@@ -117,6 +124,7 @@ void Client::tick(double now) {
     haveNow_ = true;
     link_.tick(now);
 
+    if constexpr (kDecades) tickDecades(dt);
     while (!commands_.empty()) {
         auto it = std::find_if(commands_.begin(), commands_.end(), [&](const Command& c) { return c.due <= now; });
         if (it == commands_.end()) break;
@@ -158,10 +166,12 @@ void Client::tick(double now) {
         s_.linking.lastA = s_.linking.lastB = -1;
         showLinkAnswers();
     }
-    if (s_.clock.left() > 0 || s_.clock.interacting()) return;
+    if (kDecades && s_.activity >= ActivityType::Order && s_.activity <= ActivityType::Match) nextRound();
+    if (s_.sent || s_.clock.left() > 0 || s_.clock.interacting()) return;
     if (s_.activity == ActivityType::Trivia) sendTrivia();
     else if (s_.activity == ActivityType::Sort) sendSorting();
     else if (s_.activity == ActivityType::Link) sendLinking();
+    else if (kDecades) sendChallenge();
 }
 
 // --- server messages --------------------------------------------------------
@@ -219,6 +229,13 @@ static std::vector<PlayerSlot> players(const Json& j) {
 }
 
 void Client::onMessage(const std::string& type, const Json& m) {
+    // The sequel starts everything on all devices at the same moment.
+    if (kDecades && m["serverTick"].type() == Json::Number) { timed_.push_back({m["serverTick"].asDouble(), now_, type, m}); return; }
+    handle(type, m);
+}
+
+void Client::handle(const std::string& type, const Json& m) {
+    if constexpr (kDecades) if (onDecades(type, m)) return;
     if (type == "InterfaceVersionMessage") {
         if (m["InterfaceVersion"].asString() != kInterfaceVersion) drop(kVersion);
     } else if (type == "SessionStateMessage") {
@@ -275,9 +292,11 @@ void Client::onMessage(const std::string& type, const Json& m) {
         send("ClientEndOfGameFactCount", Json::object().set("FactCount", factCount));
     } else if (type == "ServerCategorySelectChoices") {
         if (!begin(ActivityType::Category, m, Screen::CategorySelect, 0)) return;
-        s_.background = colour(m["BackgroundTint"], 1);
-        s_.primary = colour(m["PrimaryTint"], 1);
-        s_.secondary = colour(m["SecondaryTint"], 1);
+        if (!kDecades) {
+            s_.background = colour(m["BackgroundTint"], 1);
+            s_.primary = colour(m["PrimaryTint"], 1);
+            s_.secondary = colour(m["SecondaryTint"], 1);
+        }
         s_.category = CategorySelect();
         for (auto& c : m["CategoryChoices"].items())
             s_.category.choices.push_back({c["DisplayText"].asString(), c["DoorIndex"].asInt() + 1, c["ChoiceType"].asInt()});
@@ -366,6 +385,7 @@ void Client::runCommand(const Json& m) {
         if (text == "***NOTSETHOLDINGSCREENTEXT") text.clear();
         switch (m["HoldingScreenType"].asInt()) {
         case 4: s_.holdingText = "LookAtTvInstruction"; go(Screen::LookAtTv); break;
+        case 33: if (!kDecades) { s_.holdingText = text; go(Screen::Holding); break; } [[fallthrough]];
         case 9: s_.holdingText = "GetReadyInstruction"; go(Screen::LookAtTv); break;
         case 8: s_.holdingText = "WaitForNextQuestionInstruction"; go(Screen::Holding); break;
         case 5: s_.holdingText = text.empty() ? "WaitForOtherPlayersInstruction" : text; go(Screen::Holding); break;
@@ -540,6 +560,7 @@ void Client::toggleFact() {
 
 void Client::beginTrivia(const Json& m) {
     if (!begin(ActivityType::Trivia, m, Screen::Trivia, m["QuestionDuration"].asFloat())) return;
+    s_.before.clear();
     auto& t = s_.trivia = Trivia();
     t.id = m["QuestionID"].asString();
     t.text = m["QuestionText"].asString();
@@ -554,10 +575,11 @@ void Client::beginTrivia(const Json& m) {
 
     for (auto& p : m["PowerPlays"].items()) {
         int type = p["PowerType"].asInt(), plays = std::max(0, p["Count"].asInt());
-        bool ice = type == kFreeze || type == kPaintFreeze || type == kFreezeBomb;
-        bool paint = type == kPaint || type == kPaintFreeze || type == kPaintConceal;
-        bool bomb = type == kBomb || type == kFreezeBomb;
-        bool conceal = type == kConceal || type == kPaintConceal;
+        const bool joined = !kDecades;      // numbers 10 to 12 join two of them
+        bool ice = type == kFreeze || (joined && (type == kPaintFreeze || type == kFreezeBomb));
+        bool paint = type == kPaint || (joined && (type == kPaintFreeze || type == kPaintConceal));
+        bool bomb = type == kBomb || (joined && type == kFreezeBomb);
+        bool conceal = type == kConceal || (joined && type == kPaintConceal);
         if (ice) t.iceLayers += plays * kFreezeBarriersPerPlay;
         if (paint) t.paintLayers += plays;
         auto culprits = p["Culprits"].items();
@@ -585,17 +607,24 @@ void Client::beginTrivia(const Json& m) {
         for (int b = 0; b < 2; ++b) { PaintBit bit; bit.layer = l; bit.index = b; t.bits.push_back(bit); }
     t.bombBlockUntil.assign(t.bombOwner.size(), 0.f);
     t.redacted = redactAnswers(texts, t.correct, t.concealPlays);
+    t.hidden.assign(n, false);
+    if (kDecades) beginEffects(m["PowerPlays"]);
 }
 
 bool Client::inputBlocked() const {
     if (s_.stage != PlayingStage::InActivity || s_.paused || s_.sent) return true;
     if (s_.activity == ActivityType::Trivia) return s_.clock.elapsed < s_.trivia.blockedUntil;
     if (s_.activity == ActivityType::Link) return s_.linking.blockedUntil > 0;
+    if (s_.activity == ActivityType::Order) return s_.ordering.blockedUntil > 0;
+    if (s_.activity == ActivityType::Letters) return s_.letters.blockedUntil > 0;
+    if (s_.activity == ActivityType::OddOneOut) return s_.odd.blockedUntil > 0;
+    if (s_.activity == ActivityType::Match) return s_.matching.blockedUntil > 0;
     return false;
 }
 
 static bool uncovered(const Trivia& t, int i) {
-    return i >= 0 && i < (int)t.answers.size() && t.ice[i] == 0 && t.paint[i] == 0 && !t.consumed[i];
+    return i >= 0 && i < (int)t.answers.size() && t.ice[i] == 0 && t.paint[i] == 0 && !t.consumed[i]
+        && !t.locked() && !t.bugged() && !t.hidden[i] && (t.zips.empty() || t.zips[i].open);
 }
 
 void Client::beginAnswer(int i) {
@@ -624,6 +653,7 @@ void Client::chooseAnswer(int i) {
 void Client::tapIce(int i) {
     auto& t = s_.trivia;
     if (!in(ActivityType::Trivia) || inputBlocked() || i < 0 || i >= (int)t.ice.size() || t.ice[i] == 0 || t.paint[i] > 0) return;
+    if (t.locked() || t.bugged() || t.hidden[i] || (!t.zips.empty() && !t.zips[i].open)) return;
     --t.ice[i];
     t.iceHit[i] = s_.clock.elapsed;
     sound("POWER_PLAY_FREEZE_CRACK");
@@ -635,6 +665,7 @@ static const PaintLayout& layoutOf(const Trivia& t, int layer) { return kPaintLa
 static bool wipeable(const Trivia& t, const PaintBit& b) {
     if (!b.visible) return false;
     unsigned answers = layoutOf(t, b.layer).bits[b.index].answers;
+    for (int i = 0; i < (int)t.hidden.size() && i < 4; ++i) if (t.hidden[i]) answers &= ~(1u << i);
     for (int i = 0; i < (int)t.paint.size() && i < 4; ++i) if ((answers >> i & 1) && b.layer >= t.paint[i] - 1) return true;
     return false;
 }
@@ -648,14 +679,14 @@ bool Client::onPaint(float x, float y, bool smallOnly) const {
     const auto& t = s_.trivia;
     if (!in(ActivityType::Trivia)) return false;
     for (int i = 0; !smallOnly && i < (int)t.paint.size() && i < 4; ++i)
-        if (t.paint[i] > 0 && covers(layoutOf(t, t.paint[i] - 1).answers[i].corners(), x, y)) return true;
+        if (t.paint[i] > 0 && !t.hidden[i] && covers(layoutOf(t, t.paint[i] - 1).answers[i].corners(), x, y)) return true;
     for (auto& b : t.bits) if (wipeable(t, b) && covers(layoutOf(t, b.layer).bits[b.index].corners(), x, y)) return true;
     return false;
 }
 
 bool Client::wipePaint(float x0, float y0, float x1, float y1) {
     auto& t = s_.trivia;
-    if (!in(ActivityType::Trivia) || inputBlocked()) return false;
+    if (!in(ActivityType::Trivia) || inputBlocked() || t.locked() || t.bugged()) return false;
     bool any = false;
     // Small splats first: a layer that comes off now unlocks those below it only for the next stroke.
     for (auto& b : t.bits) {
@@ -664,7 +695,7 @@ bool Client::wipePaint(float x0, float y0, float x1, float y1) {
         if (b.wipe.share() >= kPaintBitClearShare) b.visible = false;
     }
     for (int i = 0; i < (int)t.paint.size() && i < 4; ++i) {
-        if (t.paint[i] == 0 || !t.wipe[i].stroke(layoutOf(t, t.paint[i] - 1).answers[i].corners(), x0, y0, x1, y1)) continue;
+        if (t.paint[i] == 0 || t.hidden[i] || !t.wipe[i].stroke(layoutOf(t, t.paint[i] - 1).answers[i].corners(), x0, y0, x1, y1)) continue;
         any = true;
         if (t.wipe[i].share() >= kPaintClearShare) { --t.paint[i]; t.wipe[i] = WipeTable(); }
     }
@@ -675,6 +706,7 @@ bool Client::wipePaint(float x0, float y0, float x1, float y1) {
 void Client::touchBomb(int i) {
     auto& t = s_.trivia;
     if (!in(ActivityType::Trivia) || inputBlocked() || i < 0 || i >= (int)t.bombBlockUntil.size() || t.bombBlockUntil[i] > 0) return;
+    if (s_.clock.elapsed < kBombFuse || t.bugged()) return;
     t.bombBlockUntil[i] = s_.clock.elapsed + kBombBlock;
     t.blockedUntil = std::max(t.blockedUntil, t.bombBlockUntil[i]);
     ++t.bombsTouched;
@@ -696,6 +728,7 @@ void Client::sendTrivia() {
         .set("TotalPaintLayersPerAnswer", t.paintLayers);
     for (int i = 0; i < 4; ++i)
         m.set("PaintLayersClearedAnswer" + std::to_string(i), i < (int)t.paint.size() ? t.paintLayers - t.paint[i] : 0);
+    if (kDecades) m.set("IndividualPaintSplatsCleared", !t.bits.empty() && std::none_of(t.bits.begin(), t.bits.end(), [](const PaintBit& b) { return b.visible; }));
     m.set("TotalIceLayersPerAnswer", t.iceLayers);
     for (int i = 0; i < 4; ++i)
         m.set("IceLayersClearedAnswer" + std::to_string(i), i < (int)t.ice.size() ? t.iceLayers - t.ice[i] : 0);
@@ -858,9 +891,11 @@ void Client::beginPowerPlays(const Json& m) {
     if (!begin(ActivityType::PowerPlay, m, Screen::PowerPlay, 0)) return;
     s_.ability = AbilitySelect();
     s_.ability.players = players(m["PowerPlayPlayers"]);
-    for (auto& p : m["PowerPlays"].items())
-        s_.ability.abilities.push_back({p["DisplayIndex"].asInt(), p["PowerType"].asInt(), p["PowerTarget"].asInt(),
-                                        p["TargetCount"].asInt(), ints(p["PowerPlayTargets"]), p["New"].asBool()});
+    for (auto& p : m["PowerPlays"].items()) {
+        const std::vector<int> types = kDecades ? ints(p["PowerTypes"]) : std::vector<int>{p["PowerType"].asInt()};
+        s_.ability.abilities.push_back({p["DisplayIndex"].asInt(), types.empty() ? 0 : types[0], p["PowerTarget"].asInt(),
+                                        p["TargetCount"].asInt(), ints(p["PowerPlayTargets"]), p["New"].asBool(), types.size() > 1 ? types[1] : 0});
+    }
     std::stable_sort(s_.ability.abilities.begin(), s_.ability.abilities.end(),
                      [](const Ability& a, const Ability& b) { return a.index < b.index; });
 }

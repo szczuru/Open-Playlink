@@ -13,6 +13,7 @@ public:
     Json() = default;
     Json(bool v) : type_(Bool), num_(v) {}
     Json(int v) : type_(Number), num_(v) {}
+    Json(double v) : type_(Number), num_(v) {}
     Json(float v) : type_(Number), num_(v), single_(true) {}
     Json(const char* v) : type_(String), str_(v) {}
     Json(std::string v) : type_(String), str_(std::move(v)) {}
@@ -33,6 +34,7 @@ public:
 
     int asInt(int fallback = 0) const;
     float asFloat(float fallback = 0) const { return type_ == Number ? (float)num_ : fallback; }
+    double asDouble(double fallback = 0) const { return type_ == Number ? num_ : fallback; }
     bool asBool() const { return (type_ == Bool || type_ == Number) && num_ != 0; }
     const std::string& asString() const { return str_; }
 

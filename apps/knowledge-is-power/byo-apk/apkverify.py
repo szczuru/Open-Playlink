@@ -8,13 +8,6 @@ import hashlib
 import struct
 import zipfile
 
-PACKAGE = "com.playstation.knowledge"
-SIGNER_CERT_SHA256 = "e40eef2863aed5965284184a06de06f7117f4b80452ce3ad0e79423d2b8a1e16"
-# Releases whose asset layout this tool was written against.
-KNOWN_APKS = {
-    "b8382fe09858b5eabf953322ecefd0485db67c15c8e283ef083b89fc0e15892d": "1.5 (10508)",
-}
-
 V2_BLOCK_ID = 0x7109871A
 CHUNK = 1 << 20
 # signature algorithm id -> (hash name, DigestInfo prefix) for RSA PKCS#1 v1.5
@@ -189,12 +182,12 @@ def verify_v2(apk):
     return hashlib.sha256(cert).hexdigest()
 
 
-def verify(path):
-    """Full check. Returns a dict describing the APK or raises ApkError."""
+def verify(path, edition):
+    """Full check against what `edition` (editions.py) expects. Returns a dict describing the APK or raises ApkError."""
     with open(path, "rb") as f:
         apk = f.read()
     cert = verify_v2(apk)
-    if cert != SIGNER_CERT_SHA256:
+    if cert != edition.certificate:
         raise ApkError("APK podpisany innym certyfikatem niż oryginalny wydawca: " + cert)
     try:
         with zipfile.ZipFile(path) as z:
@@ -204,7 +197,7 @@ def verify(path):
         raise ApkError("Nie można odczytać APK: %s" % e)
     if len(names) != len(set(names)):
         raise ApkError("APK zawiera zduplikowane wpisy")
-    if manifest.get("package") != PACKAGE:
+    if manifest.get("package") != edition.package:
         raise ApkError("To inna aplikacja: %s" % manifest.get("package"))
     digest = hashlib.sha256(apk).hexdigest()
     return {
@@ -213,5 +206,5 @@ def verify(path):
         "versionCode": manifest.get("versionCode"),
         "sha256": digest,
         "certSha256": cert,
-        "known": digest in KNOWN_APKS,
+        "known": digest in edition.apks,
     }

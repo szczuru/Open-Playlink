@@ -13,6 +13,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | Aplikacja | Switch | PS Vita | iOS | New 3DS |
 |---|---|---|---|---|
 | [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | w planach |
+| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
 
 ## Bez plików z gier
 
@@ -34,7 +35,7 @@ Repozytorium zawiera tylko własny kod. Grafiki, dźwięki, czcionki, teksty, uk
 2. Moduł podany w `module` musi mieć funkcję `build(apk_path, target, program, progress)`, która zwraca gotową paczkę jako `bytes`.
 3. Dodaj budowanie programu do `.github/workflows/site.yml`.
 
-Transport UDP, renderer i czytnik plików Unity są na razie w katalogu jedynej aplikacji. Warto je wydzielić, gdy druga pokaże, co naprawdę jest wspólne.
+Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu „Wiedza to Potęga” (`make EDITION=decades`), więc ich `app.json` wskazuje na jego katalogi.
 
 ## Wersje
 

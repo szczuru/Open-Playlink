@@ -1,6 +1,7 @@
 // Renders every screen to PPM files: screens <asset root> <output directory> [fallback font] [language] [vita | gpu | vita-gpu]
 #include "scripted_console.hpp"
 #include "soft_gpu.hpp"
+#include "test_camera.hpp"
 #include "../core/ui.hpp"
 #include "../platform/common/mixer.hpp"
 #include "../platform/common/gpu_canvas.hpp"
@@ -19,28 +20,6 @@ struct Host : IHost {
     void clearPhoto() override { if (photos) photos->clear(); }
     std::string language;
     PhotoBooth* photos = nullptr;
-};
-
-struct TestCamera : Camera {        // a face that looks to its left, on a background that changes from left to right
-    bool on = false, broken = false;
-    int starts = 0;
-    void start() override { on = true; ++starts; }
-    void stop() override { on = false; }
-    bool failed() override { return broken; }
-    bool frame(std::vector<uint32_t>& px) override {
-        if (!on || broken) return false;
-        px.resize((size_t)kSize * kSize);
-        for (int y = 0; y < kSize; ++y)
-            for (int x = 0; x < kSize; ++x) {
-                auto dot = [&](int cx, int cy, int rx, int ry) { float a = (x - cx) / (float)rx, b = (y - cy) / (float)ry; return a * a + b * b < 1; };
-                uint32_t c = 0x604020u + (uint32_t)(x / 4) * 0x000101u;
-                if (dot(240, 250, 130, 170)) c = 0x90B8E8u;
-                if (dot(210, 210, 16, 20) || dot(310, 210, 16, 20) || dot(260, 330, 60, 14)) c = 0x202040u;
-                px[(size_t)y * kSize + x] = c;      // cameras may leave the alpha at zero
-            }
-        if (filter) filter(px);
-        return true;
-    }
 };
 
 struct Found : IUdp {       // consoles that answer the search
@@ -377,7 +356,7 @@ int main(int argc, char** argv) {
     if (original) for (const char* avatar : {"cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"}) {
         PhotoFilter filter(canvas, avatar);
         std::vector<uint32_t> grey((size_t)Camera::kSize * Camera::kSize, 0x808080);
-        filter.apply(grey);
+        filter.apply(grey, Camera::kSize);
         size_t changed = 0, clear = 0;
         for (size_t i = 0; i < grey.size(); ++i) { changed += (grey[i] & 0xFFFFFF) != 0x808080; clear += grey[i] >> 24 != 255; }
         CHECK(filter.present() && changed > grey.size() / 2 && !clear);
@@ -388,7 +367,7 @@ int main(int argc, char** argv) {
         FaceProps props(files, avatar);
         const std::vector<uint32_t> plain((size_t)Camera::kSize * Camera::kSize, 0xFF808080);
         std::vector<uint32_t> picture = plain;
-        for (int i = 0; i < 3; ++i) props.apply(picture, Camera::kSize);
+        for (int i = 0; i < 20; ++i) { props.follow(picture, Camera::kSize); props.draw(picture, Camera::kSize); }
         CHECK(picture == plain);
     }
     wire::Bytes model;
@@ -406,6 +385,7 @@ int main(int argc, char** argv) {
         Ui second(v.client, assets, search, services);
         TestCamera camera;
         camera.broken = run == 2;
+        if (run == 1) camera.live = Camera::kSize / 2;
         PhotoBooth photos(&camera, v.client, second, canvas, files);
         services.photos = &photos;
         v.client.portrait = [&] { return photos.portrait(); };

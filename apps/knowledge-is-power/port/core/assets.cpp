@@ -6,8 +6,8 @@ namespace kip {
 // Own wording, used for port-specific texts and when the user has not prepared assets yet.
 struct Fallback { const char *id, *en, *pl; };
 static const Fallback kFallback[] = {
-    {"Port_NoAssets", "No game assets found. Prepare them from your own APK with byo-apk/kip_assets.py and copy them to the console.",
-     "Brak zasobów gry. Przygotuj je z własnego APK skryptem byo-apk/kip_assets.py i skopiuj na konsolę."},
+    {"Port_NoAssets", "No game assets found. Prepare them from your own APK with the byo-apk tool and copy them to the console.",
+     "Brak zasobów gry. Przygotuj je z własnego APK narzędziem byo-apk i skopiuj na konsolę."},
     {"Port_WrongAssets", "The prepared assets have an unknown format. Run the byo-apk tool again.",
      "Zasoby mają nieznany format. Uruchom ponownie narzędzie byo-apk."},
     {"Port_Connecting", "Connecting…", "Łączenie…"},
@@ -155,6 +155,12 @@ std::string Assets::text(const std::string& id, const std::string& arg) const {
     size_t p = s.find("{0}");
     if (p != std::string::npos) s.replace(p, 3, arg);
     return s;
+}
+
+std::vector<std::string> Assets::frames(const std::string& prefix) const {
+    std::vector<std::string> out;
+    for (auto it = sprites_.lower_bound(prefix); it != sprites_.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it) out.push_back(it->first);
+    return out;
 }
 
 const Sprite* Assets::sprite(const std::string& name) const {

@@ -17,7 +17,7 @@ struct Affine {     // x' = a x + c y + tx, y' = b x + d y + ty
 
 struct Material {
     enum Kind { Plain, Rays, Circle, Glitter } kind = Plain;
-    float segments = 0, curve = 0, twist = 0;                   // Rays
+    float segments = 0, curve = 0, twist = 0;                   // Rays; without segments they are rings
     float inner = 0, outer = 0, stretch = 0, x = 0.5f, y = 0.5f;    // Circle
     Colour a, b, c;
 };
@@ -40,7 +40,9 @@ struct Widget {
     float phase = 0;                            // turn of the rays, 1 = one pair of them
     std::string mask;                           // picture whose alpha cuts this one
     bool grey = false;
-    bool light = false;                         // added to what lies below
+    bool light = false;                         // a glow of one colour, added to what lies below
+    bool adds = false;                          // with `light`: keeps the colours of its picture
+    int tone = 0;                               // how the original colours it: 0 multiplied, 1 added, 2 colour dodge
 
     std::string text;
     int size = 0, align = 0, overflow = 0, lines = 0;

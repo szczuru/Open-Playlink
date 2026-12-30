@@ -11,6 +11,7 @@ static const Colour kWhite{1, 1, 1, 1};
 
 Node& Ui::scene(const char* name) {
     scene_.push_back(stage_.copy(name));
+    if (kDecades) enter(*scene_.back(), name);
     return *scene_.back();
 }
 
@@ -38,6 +39,7 @@ void Ui::rays(Node& n, bool coloured) {
         const auto& s = client_.state();
         n.look.phase = (float)std::fmod(now_ * 0.03 * m.segments, 1.0);
         const bool sent = s.primary.r + s.primary.g + s.primary.b < 2.99f;      // white until the console sends them
+        if (kDecades) coloured = false;
         if (coloured && s.rainbow) {
             float h = (float)std::fmod(now_ * 0.1, 1.0) * 6.2831853f;
             Colour q{0.6f + 0.3f * std::sin(h), 0.6f + 0.3f * std::sin(h + 2.1f), 0.6f + 0.3f * std::sin(h + 4.2f), 1};
@@ -57,13 +59,15 @@ Node& Ui::topBar(const std::string& text) {
 }
 
 void Ui::backArrow(Kind k) {
-    Node& b = scene("back").at("BackButtonOwner");
+    Node& n = scene("back");
+    Node& b = n.at("BackButtonOwner");
+    if (kDecades) { n.at("QuitButton").show(false); b.place(-966, 14); }     // laid out for a wider screen
     touch(b, k);
 }
 
 void Ui::cog() {
-    Node& n = scene("options");
-    n.at("FullView").show(false);
+    Node& n = scene(kDecades ? "cog" : "options");
+    if (kDecades) n.at("CogButton").place(961, 515); else n.at("FullView").show(false);
     n.at("CogButton/CrossIconSprite").show(false);
     n.at("CogButton/CogIconSprite").show();
     n.at("CogButton/SortingBackSprite").show();
@@ -87,6 +91,7 @@ const char* pictureOf(const std::string& avatar) {
 }
 
 static std::string door(int number, const char* kind = "door") {
+    if (kDecades) number = 1;       // all of them look the same there
     char b[32];
     snprintf(b, sizeof b, "%s_%02d", kind, std::clamp(number, 1, 10));
     return b;
@@ -144,7 +149,13 @@ void Ui::originalInitial() {
     }
     Node& n = scene("initial");
     rays(n, false);
-    static const char* const logos[] = {"de", "el", "en", "en-us", "es", "es-mx", "it", "pl", "pt", "pt-br", "ru"};
+    if (kDecades) {
+        n.at("BlackFadeInTexture").show(false);
+        n.at("singlePlayerQuizBUTTON").show(false);
+        n.at("consoleBUTTON").scale(0.9f);
+        n.at("SearchingVisuals").scale(1);
+    }
+    static const char* const logos[] = {"de", "el", "en", "en-us", "fr", "es", "es-mx", "it", "pl", "pt", "pt-br", "ru"};
     for (const char* l : logos) if (assets_.language() == l) n.at("LogoTexture").look.picture = std::string("logo_") + l;
     int awake = 0, first = -1;
     for (int i = 0; i < (int)list.size(); ++i) if (list[i].awake) { ++awake; if (first < 0) first = i; }
@@ -155,8 +166,11 @@ void Ui::originalInitial() {
         Node& b = n.at("consoleBUTTON");
         const Kind k = awake > 1 ? OpenConsoles : Join;
         const int i = awake > 1 ? 0 : first;
-        region(b.at("HoleSprite").rect(), k, i);
-        if (pressed(k, i)) b.at("Glow ALPHA 0").fade(1);
+        if (kDecades) { region(b.rect(), k, i); b.at("GlowOnContainer/GlowOn").fade(pressed(k, i) ? 0.7f : 0); b.at("OverlaySpriteActual").fade(0); }
+        else {
+            region(b.at("HoleSprite").rect(), k, i);
+            if (pressed(k, i)) b.at("Glow ALPHA 0").fade(1);
+        }
     } else {
         if (busy) { search.at("Label").say(t("Port_Connecting")); region(search.at("BgSpriteOuter").rect(), CancelJoin); }
         int i = 0;
@@ -249,9 +263,8 @@ void Ui::originalProfile() {
     feed.at("FeedContainer").show(false);
     feed.at("CricleBlock").show(false);
     region(kScreen, Wheel);
-    static const char* const nodes[] = {"Mountaineer", "Hotdogman", "Spaceman", "Wizard", "CowGirl", "GothPrincess", "Scientist", "Lover"};
     for (int i = 0; i < 8; ++i) {
-        Node& k = n.at(nodes[i]);
+        Node& k = n.at(kCharacters[i].node);
         auto it = s.avatarAvailable.find(kCharacters[i].id);
         const bool free = it == s.avatarAvailable.end() || it->second, chosen = s.selectedAvatar == kCharacters[i].id;
         k.at("Icon").look.picture = std::string("avatar_") + kCharacters[i].picture;
@@ -262,12 +275,13 @@ void Ui::originalProfile() {
             k.at("Icon").tint(free ? Colour{0.62f, 0.7f, 0.76f, 1} : Colour{0.333f, 0.447f, 0.514f, 1});
             k.at("GlitterSilhouette").tint({0.294f, 0.718f, 0.925f, 1});
         }
-        if (chosen) k.scale(1.5f);
+        if (kDecades && chosen) k.at("Icon").tint(kWhite);
+        if (chosen) k.scale(kDecades ? 1.65f : 1.5f);
         if (free) region(k.rect().inset(60), Character, i);
     }
     auto it = s.avatarAvailable.find(s.selectedAvatar);
     const bool ok = it == s.avatarAvailable.end() || it->second;
-    if (!s.selectedAvatar.empty() && !ok) n.at("CharacterTaken").show().place(0, -543);
+    n.at("CharacterTaken").show(!s.selectedAvatar.empty() && !ok).place(kDecades ? -3 : 0, kDecades ? -500 : -543);
     topBar(t("AvatarSelectChooseCharacterInstruction"));
     backArrow(Back);
     tick(CharacterNext, !s.selectedAvatar.empty() && ok);
@@ -292,6 +306,7 @@ void Ui::originalPortrait() {
     rays(n);
     for (const char* part : {"EdgeTexture", "NamePanel", "Arrows", "PhotoTakenCharacterBlocker", "CharacterAnimationContainer"}) n.at(part).show(false);
     n.at("PlainBackground").show(false);
+    if (kDecades) { n.at("CharacterTaken").show(false); n.at("CamCover").show(false); n.at("MainFeedArea").place(1180, 0); }
     const bool taken = !photo.empty();
 
     Node& owner = n.at("CapturedPhotoOwner").show();
@@ -323,14 +338,15 @@ void Ui::originalPortrait() {
 
     // The chosen character; a tap on it goes on without a photo.
     if (const char* p = pictureOf(s.lockedAvatar)) {
-        Node& k = n.at("Characters/Mountaineer").copyTo(n.at("CharacterArea"));
+        const std::string model = std::string("Characters/") + kCharacters[0].node;
+        Node& k = n.at(model.c_str()).copyTo(n.at("CharacterArea"));
         k.place(640, 90).scale(1.15f);
         k.at("Reserved").show(false);
         k.at("Icon").look.picture = std::string("avatar_") + p;
         k.at("GlitterSilhouette").look.picture = std::string("glitter_") + p;
         k.at("OverlaySprite").show(false);
         region(k.rect(), NoPhoto);
-        Node& note = stage_["avatar"].at("Characters/Mountaineer/Reserved").copyTo(n.at("CharacterArea"));
+        Node& note = stage_["avatar"].at((model + "/Reserved").c_str()).copyTo(n.at("CharacterArea"));
         note.place(505, -330).show();
         Node& bg = note.at("bg");
         bg.look.w = 460; bg.look.h = 104;
@@ -355,6 +371,9 @@ void Ui::originalTrivia(ICanvas& c) {
     if (s.rainbow) {
         float h = (float)std::fmod(now_ * 0.1, 1.0) * 6.2831853f;
         back.tint({0.6f + 0.3f * std::sin(h), 0.6f + 0.3f * std::sin(h + 2.1f), 0.6f + 0.3f * std::sin(h + 4.2f), 1});
+    } else if (kDecades) {
+        back.show(false);
+        if (q.disco) { Node& dark = scene("disco"); dark.panel = true; dark.at("topleft").show(false); dark.at("botright").show(false); dark.at("stars").show(false); }
     } else if (s.secondary.r + s.secondary.g + s.secondary.b < 2.99f) back.tint(s.secondary);
     n.at("GUIPanel p20").show(false);
     n.at("OverallBlockContainer p11").show(false);
@@ -363,7 +382,10 @@ void Ui::originalTrivia(ICanvas& c) {
     Node& owner = n.at("ButtonContainer");
     owner.parent->place(0, 0);
     owner.parent->parent->place(0, 0);
-    Widget label = model.at("PressButtonVisuals/Label").look;
+    const Node& words = model.at(kDecades ? "LabelRenderer/Label" : "PressButtonVisuals/Label");
+    const Colour ink = words.colour;
+    Widget label = words.look;
+    const bool loose = q.scatter || q.disco;        // the text comes later, letter by letter
     std::vector<std::string> texts;
     for (int i = 0; i < (int)q.answers.size() && i < 4; ++i) {
         const Rect r = answerRect(i);
@@ -371,10 +393,21 @@ void Ui::originalTrivia(ICanvas& c) {
         Node& b = model.copyTo(owner);
         b.place((r.x + r.w / 2 - 960) / kUnit, (540 - r.y - r.h / 2) / kUnit).grow(0, r.h / kUnit - 650);
         // Areas of the glow keep their distance to the button, the text keeps its own box.
-        b.at("PressButtonVisuals/Label").say(texts.back());
-        b.at("OnLabel").say(texts.back());
+        if (kDecades) {
+            b.at("LabelRenderer").show(false);
+            Node& text = b.at("LabelTexture");
+            text.look = label;
+            text.say(texts.back()).tint(ink).show(!loose);
+            for (const char* part : {"PressButtonVisuals/OverlaySprite", "ToggleOnBurst ALPHA 0"}) b.at(part).fade(0);
+            for (const char* part : {"OnCorrectLightUp", "OnCorrectGlow"}) b.at(part).show(false);
+            for (const char* part : {"OnNormalLightUp", "OnNormalGlow"}) b.at(part).show();
+            if (q.hidden[i]) { b.show(false); continue; }
+        } else {
+            b.at("PressButtonVisuals/Label").say(texts.back());
+            b.at("OnLabel").say(texts.back());
+        }
         const bool held = pressed(AnswerButton, i) && !q.consumed[i];
-        for (const char* part : {"ToggledOnButton ALPHA 0", "ToggleOnGlow ALPHA 0"}) b.at(part).fade(held ? 1 : 0);
+        for (const char* part : {"ToggledOnButton ALPHA 0", "ToggleOnGlow ALPHA 0"}) if (kDecades) b.at(part).show(held).fade(1); else b.at(part).fade(held ? 1 : 0);
         if (q.consumed[i]) {
             b.at("PressButtonVisuals/ButtonSprite").tint({0.55f, 0.55f, 0.6f, 1});
             b.at("ButtonBorderSprite").tint({0.55f, 0.6f, 0.68f, 1});
@@ -382,21 +415,32 @@ void Ui::originalTrivia(ICanvas& c) {
         region(r, AnswerButton, i);
     }
     flush(c);
+    if (kDecades) drawFloor(c);
     for (int i = 0; i < (int)texts.size(); ++i) {
         const Rect r = answerRect(i);
+        if (q.hidden[i]) continue;
+        if (loose && q.ice[i] == 0) {
+            label.text = texts[i];
+            drawLetters(c, i, label, {kUnit, 0, 0, -kUnit, r.x + r.w / 2, r.y + r.h / 2}, ink, true);
+        }
         drawIce(c, i, r, [&](Colour ink, float down) {
             label.text = texts[i];
-            c.widget(label, {kUnit, 0, 0, -kUnit, r.x + r.w / 2, r.y + r.h / 2 + down}, ink);
+            const Affine m{kUnit, 0, 0, -kUnit, r.x + r.w / 2, r.y + r.h / 2 + down};
+            if (loose) drawLetters(c, i, label, m, ink, false); else c.widget(label, m, ink);
         });
     }
+    if (kDecades) drawZips(c);
     drawPaint(c);
+    if (kDecades) { drawLocks(c); drawBombs(c); drawBug(c); drawLights(c); }
 
     Node& top = scene("trivia");
     top.at("PlainBackground").show(false);
     char left[16];
     snprintf(left, sizeof left, "%.1f", s.clock.left());
     top.at("RemainingTimeLabel_Mobile").say(left);
-    if (s.primary.r + s.primary.g + s.primary.b < 2.99f) top.at("BackSprite").tint({s.background.r, s.background.g, s.background.b, 1});
+    if (kDecades) top.at("BackSprite").tint(room(4));
+    else if (s.primary.r + s.primary.g + s.primary.b < 2.99f) top.at("BackSprite").tint({s.background.r, s.background.g, s.background.b, 1});
+    if (kDecades) top.at("RemainingTimeLabel_Mobile").place(-999, 517);      // laid out for a taller screen
     top.at("AnswerArea").place(0, 0);
     top.at("AnsweringArea").place(0, -55);
     const bool wrong = client_.inputBlocked() && !s.paused && q.wrongAnswers > 0 && q.bombsTouched == 0;
@@ -579,9 +623,9 @@ void Ui::originalPower() {
         slot.at("EmptySlotVisual").show(a < 0);
         if (a < 0) continue;
         const std::string suffix = powerSuffix(q.abilities[a].type);
-        slot.at("Icon").look.picture = "GUIKipARGB:PowerPlayIcon_" + suffix;
-        slot.at("NameLabel").say(t(("PowerPlayName_" + suffix).c_str()));
-        slot.at("DescLabel").say(t(("PowerPlayDescription_" + suffix).c_str())).show(!targeting);
+        if (kDecades) powerPicture(slot, q.abilities[a]); else slot.at("Icon").look.picture = "GUIKipARGB:PowerPlayIcon_" + suffix;
+        slot.at("NameLabel").say(kDecades ? powerName(q.abilities[a]) : t(("PowerPlayName_" + suffix).c_str()));
+        slot.at("DescLabel").say(kDecades ? powerText(q.abilities[a]) : t(("PowerPlayDescription_" + suffix).c_str())).show(!targeting);
         const bool chosen = targeting && a == q.chosen;
         if (chosen || pressed(AbilityCard, a)) slot.at("Glow").fade(targeting ? 0.4f : 0.8f);
         if (targeting && !chosen) slot.at("Icon").tint({0.6f, 0.68f, 0.75f, 1});
@@ -664,8 +708,8 @@ void Ui::originalPower() {
         }
     }
     const std::string suffix = powerSuffix(p.type);
-    n.at("SummaryText").say(t(("PowerPlayDescription_" + suffix).c_str())).fade(1);
-    topBar(count ? t("PowerPlaySelectTargetInstructionLabel") : t(("PowerPlayName_" + suffix).c_str()));
+    n.at("SummaryText").say(kDecades ? powerText(p) : t(("PowerPlayDescription_" + suffix).c_str())).fade(1);
+    topBar(count ? t("PowerPlaySelectTargetInstructionLabel") : kDecades ? powerName(p) : t(("PowerPlayName_" + suffix).c_str()));
     tick(AbilityConfirm, p.targetsAll() || (int)q.targets.size() == p.targetCount);
 }
 
@@ -703,7 +747,9 @@ void Ui::originalPrompt() {
     n.at("ContinueButtonOwner").show(!s.startMode);
     if (!s.startMode) {
         Node& b = n.at("ContinueButton");
-        if (s.continuePressed || pressed(Continue, 0)) b.at("Glow ALPHA 0").fade(1);
+        const bool on = s.continuePressed || pressed(Continue, 0);
+        if (kDecades) { b.at("GlowOnContainer").show(on).scale(1); b.at("OverlaySprite").fade(0); }
+        else if (on) b.at("Glow ALPHA 0").fade(1);
         if (!s.continuePressed) region(b.at("HoleSprite").rect(), Continue);
         return;
     }
@@ -723,12 +769,13 @@ void Ui::originalPrompt() {
 
 void Ui::originalHolding() {
     const auto& s = client_.state();
+    if (kDecades && s.screen == Screen::Holding && !s.before.empty()) { originalBefore(); return; }
     if (s.screen == Screen::JoinedGame) { rays(scene("joined")); return; }
     if (s.screen == Screen::LookAtTv) {
         Node& n = scene("tv");
         rays(n);
         n.at("TitleLabel").say(t(s.holdingText.empty() ? "LookAtTvInstruction" : s.holdingText.c_str()));
-        n.at("IconBackSprite").tint(s.primary.r + s.primary.g + s.primary.b < 2.99f ? s.primary : Colour{0.176f, 0.714f, 0.953f, 1});
+        n.at("IconBackSprite").tint(kDecades ? room(1) : s.primary.r + s.primary.g + s.primary.b < 2.99f ? s.primary : Colour{0.176f, 0.714f, 0.953f, 1});
         return;
     }
     Node& n = scene("holding");
@@ -743,12 +790,13 @@ void Ui::originalOverlays(ICanvas& c) {
     const auto& s = client_.state();
     const auto& link = client_.link();
     const bool playing = link.status() == ConnectionStatus::Connected && s.screen != Screen::Initial;
-    if (playing && s.playerColour.a > 0) {
+    if (!kDecades && playing && s.playerColour.a > 0) {
         Node& f = scene("frame");
         f.at("Container").fade(1);
         for (const char* side : {"Top", "Left", "Right", "Bottom"}) f.at("Container").at(side).tint(s.playerColour);
     }
     if (playing && !link.good()) scene("status");
+    if (kDecades && playing && !languageMenu_ && !menu_ && !s.factOpen) originalHint();
     if (playing && !languageMenu_ && !menu_) cog();
     if (s.factOpen) {
         flush(c);
@@ -785,8 +833,19 @@ void Ui::originalOverlays(ICanvas& c) {
         region(kScreen, Shield);
         Node& n = scene("options");
         region(n.at("ClickAwayButton").rect(), MenuCancel);
-        region(n.at("CogButton").rect(), MenuCancel);
-        n.at("CogButton/OverlaySprite").fade(0);
+        Node& cross = kDecades ? scene("cog") : n;
+        if (kDecades) {
+            cross.panel = n.panel;
+            cross.deeper(200);
+            cross.at("CogButton").place(961, 515);
+            cross.at("CogIconSprite").show(false);
+            cross.at("CrossIconSprite").show();
+            n.at("RightSide").place(1024, 0);
+            n.at("SlideableContainer").place(-1000, 0);
+            n.at("PrivacyButton").show(false);
+        }
+        region(cross.at("CogButton").rect(), MenuCancel);
+        cross.at("CogButton/OverlaySprite").fade(0);
         Node& help = n.at("ConnectionHelpButton");
         if (playing) { help.at("bg").tint({0.6f, 0.75f, 0.82f, 1}); } else touch(help, OpenHelp);
         n.at("IntroSlidesButton/Label").say(t("Port_Language"));
@@ -826,13 +885,18 @@ void Ui::drawOriginal(ICanvas& c) {
     const auto& s = client_.state();
     c.clear({0.176f, 0.714f, 0.953f, 1});       // the plain blue behind every screen
     slider_ = {};
+    if (kDecades) drawRings(c);
     if (languageMenu_) { originalOverlays(c); return; }
     switch (s.screen) {
     case Screen::Initial: originalInitial(); break;
     case Screen::NameEntry: case Screen::Avatar: case Screen::ConfirmProfile: originalProfile(); break;
     case Screen::Portrait: originalPortrait(); break;
-    case Screen::Trivia: originalTrivia(c); drawBombs(c); break;
+    case Screen::Trivia: originalTrivia(c); if (!kDecades) drawBombs(c); break;
     case Screen::Guesstimate: originalGuess(); break;
+    case Screen::Ordering: originalOrdering(c); break;
+    case Screen::MissingLetter: originalLetters(); break;
+    case Screen::OddOneOut: originalOdd(); break;
+    case Screen::Matching: originalMatching(c); break;
     case Screen::Sorting: originalSorting(); break;
     case Screen::Linking: originalLinking(); break;
     case Screen::CategorySelect: originalCategory(); break;

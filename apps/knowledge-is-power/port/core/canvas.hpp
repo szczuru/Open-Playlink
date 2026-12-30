@@ -37,6 +37,12 @@ struct ICanvas {
     virtual void text(Font f, const std::string& utf8, Rect box, float size, Colour c, Align a = Align::Centre) = 0;
     // A widget of an original screen; `m` takes its units to the canvas.
     virtual void widget(const Widget& w, const Affine& m, Colour tint) = 0;
+    // Triangles cut from a picture: three corners each, `u` and `v` from 0 to 1. For cloth and other shapes that bend.
+    struct Corner { float x, y, u, v; };
+    virtual bool triangles(const std::string& name, const Corner* corners, int count, Colour tint = {}) = 0;
+    // Where the letters of a label stand: middle of their lines, units of the widget. `size` of a label with one of them alone.
+    struct Letter { std::string text; float x, y; int size; };
+    virtual std::vector<Letter> letters(const Widget& label) = 0;
     virtual void clip(const Rect* r) = 0;       // for widgets only; null = whole screen
 };
 

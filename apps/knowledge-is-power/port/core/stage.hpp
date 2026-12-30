@@ -3,6 +3,7 @@
 #include "assets.hpp"
 #include "widget.hpp"
 
+#include <array>
 #include <memory>
 
 namespace kip {
@@ -18,6 +19,9 @@ struct Node {
     Colour colour;
     Widget look;
     std::string textId;
+    int mark = 0;                                       // number under which the timelines move it
+    int palette = 0;                                    // which colour of the current room it takes, 0 = keeps its own
+    bool keepAlpha = false;
     Node* parent = nullptr;
     std::vector<std::unique_ptr<Node>> children;
 
@@ -40,16 +44,24 @@ struct Node {
     Rect rect() const;                                  // bounds on the canvas
 };
 
+struct Timeline;
+using Palette = std::array<Colour, 7>;      // plain, first and second of the background, the same darker, highlight, slot of a power
+
 class Stage {
 public:
     bool load(Assets& assets);
     bool ready() const { return !screens_.empty(); }
     Node& operator[](const std::string& name);          // the pristine tree; copy() it before changing it
     std::unique_ptr<Node> copy(const std::string& name);
+    // By the end of its path, e.g. "Bust/Timeline". Null when the assets have none.
+    const Timeline* timeline(const std::string& screen, const std::string& path) const;
+    const Palette* palette(int type) const { auto it = palettes_.find(type); return it == palettes_.end() ? nullptr : &it->second; }
     static void draw(ICanvas& c, const std::vector<Node*>& roots, const Assets& assets);
 
 private:
     std::map<std::string, std::unique_ptr<Node>> screens_;
+    std::map<std::string, std::map<std::string, std::shared_ptr<Timeline>>> timelines_;
+    std::map<int, Palette> palettes_;
 };
 
 } // namespace kip

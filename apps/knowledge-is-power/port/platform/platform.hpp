@@ -4,9 +4,9 @@
 
 namespace kip {
 
-// Asset roots used by byo-apk/kip_assets.py
-constexpr const char* kSwitchRoot = "sdmc:/switch/kip/";
-constexpr const char* kVitaRoot = "ux0:data/kip/";
-constexpr const char* kVitaPackageRoot = "app0:kip/";      // assets inside the VPK, as the web page packs them
+// Asset roots used by byo-apk
+constexpr const char* kSwitchRoot = "sdmc:/switch/" KIP_DATA "/";
+constexpr const char* kVitaRoot = "ux0:data/" KIP_DATA "/";
+constexpr const char* kVitaPackageRoot = "app0:" KIP_DATA "/";      // assets inside the VPK, as the web page packs them
 
 } // namespace kip

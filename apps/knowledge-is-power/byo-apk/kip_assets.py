@@ -17,47 +17,22 @@ import sys
 import zipfile
 
 import apkverify
+import editions
 
 FORMAT = 1
-# Katalog danych aplikacji względem katalogu wyjściowego.
-TARGETS = {
-    "switch": "switch/kip",   # sdmc:/switch/kip
-    "vita": "data/kip",       # ux0:data/kip
-    "ios": "kip",             # <Documents>/kip
-}
+EDITION = editions.KIP          # decades_assets.py chooses the other one
 
+
+def folder(target):
+    """Katalog danych aplikacji względem katalogu wyjściowego: na karcie SD, w ux0: albo w <Documents>."""
+    return {"switch": "switch/", "vita": "data/", "ios": ""}[target] + EDITION.program
+
+
+TARGETS = ("ios", "switch", "vita")
 CAMERAS = ("vita", "ios")       # these can take a photo, so they need what follows the player's face
 
-ATLASES = ["GUISharedNewAtlas", "GUIKipARGB", "GUIKipVersatile", "GuiKipTintMaskAtlas", "GUIKipGlitter", "GUIAdditive", "AnimagicAtlas"]
-AVATARS = ["cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"]
-TEXTURES = {"avatar_" + a: "controlledimages/avatars/avatarwithoutline_" + a for a in AVATARS}
-TEXTURES.update({"door_%02d" % i: "controlledimages/doors/door_%02d" % i for i in range(1, 11)})
-TEXTURES.update({"door_glitter_%02d" % i: "controlledimages/doors/door_glitter_%02d" % i for i in range(1, 11)})
-TEXTURES.update({"plain_" + a: "controlledimages/avatars/avatarnooutline_" + a for a in AVATARS})
-TEXTURES.update({"glitter_" + a: "controlledimages/avatars/avatarglitteroutline_" + a for a in AVATARS})
-SCENE_TEXTURES = {"splat_%d" % i: "PaintSplat%02d" % i for i in range(1, 5)}
-SCENE_TEXTURES.update({"bit_%d" % i: "PaintBit%02d" % i for i in (1, 2, 4)})
-SCENE_TEXTURES.update({"glitter": "Glitter_Combo4", "mask_target": "powerPlayTargetCircleMask", "explosion": "Explosion"})
-# The look of the photo for every character: a table of colours, a darker or coloured rim, and snow for the mountaineer.
-SCENE_TEXTURES.update({"filter_" + a: "LUT_" + n for a, n in (
-    ("cowgirl", "Cowgirl"), ("hotdog", "HotDog"), ("mountaineer", "Mountaineer"), ("princess", "Princess"),
-    ("scientist", "Scientist"), ("skulllady", "Lover"), ("spaceman", "Spaceman"), ("wizard", "Wizard"))})
-SCENE_TEXTURES.update({"filter_rim": "VignetteMask", "filter_snow": "Mountaineer_SnowCircleSettled"})
-SCENE_TEXTURES.update({"freeze_%d" % i: "Freeze%d" % i for i in range(1, 6)})
 # Kanał czerwony tekstury pęknięć mówi, przy którym stuknięciu widać daną rysę (cztery poziomy).
 CRACK_LEVELS = (84, 139, 214, 255)
-FONTS = {"title": "Museo Cyrl 700", "body": "CaeciliaET-Bold"}
-ICON = "res/drawable-xxxhdpi-v4/app_icon.png"
-LANGUAGES = ("ar cs da de el en en-us es es-mx fi fr fr-ca hu it nl no pl pt pt-br ru sv tr").split()
-# Zdarzenia dźwiękowe, które odtwarza port (nazwy z oryginalnego SoundData).
-SOUNDS = """START_BUTTON_HELD START_BUTTON_FULL POWER_PLAY_BOMB_TRIGGERED POWER_PLAY_FREEZE_CRACK
-GUESSTIMATE_CONFIRM GUESSTIMATE_SLIDER_MOVE POWER_PLAY_PAINT_WIPE INITIAL_LOGO_APPEAR JOIN_PS4_BUTTON_CLICKED
-PROFILE_NAME_SELECTED PROFILE_NAME_TO_CHAR_SELECT PROFILE_CHARACTER_RESERVED PROFILE_AVATAR_TO_CONFIRM
-PROFILE_PHOTO_AREA_TRANSITION TAKE_PHOTO MISC_CAMERA_BUTTONS
-AVATAR_SELECT CONFIRM_BUTTON_CLICKED PROFILE_CONFIRM_OUTRO GENERIC_BUTTON_CLICKED BACK_BUTTON_CLICKED
-CONTINUE_BUTTON_ARRIVE CONTINUE_BUTTON_SELECT CATEGORY_SELECT_APPEAR CHOOSE_CATEGORY_SELECT POWER_PICK_APPEAR
-VETO_BUTTON_CLICKED POWER_PLAY_SELECT_SLOT_SELECT POWER_PLAY_SELECT_TARGET POWER_PLAY_CONFIRM_TARGET ANSWER_SELECT
-ANSWER_WRONG CHALLENGE_ANSWER_CORRECT CHALLENGE_ANSWER_WRONG CHALLENGE_SELECT_ITEM KNOWLEDGE_SCROLL_CLICK""".split()
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 FORBIDDEN = [HERE, os.path.join(os.path.dirname(HERE), "port")]
@@ -91,16 +66,16 @@ def convert(apk_path, target):
         scene = game.file("sharedassets1.assets")
 
         rects = unity.read_atlases(scene)
-        yield "atlas.json", json.dumps({a: rects[a] for a in ATLASES}, separators=(",", ":")).encode(), "atlas"
-        for name in ATLASES:
+        yield "atlas.json", json.dumps({a: rects[a] for a in EDITION.atlases}, separators=(",", ":")).encode(), "atlas"
+        for name in EDITION.atlases:
             yield "atlas/%s.png" % name, to_png(textures, unity, game.named("sharedassets1.assets", unity.TEXTURE, name)), "atlas"
-        for name, key in TEXTURES.items():
+        for name, key in list(EDITION.pictures().items()) + list(EDITION.resources.items()):
             yield "tex/%s.png" % name, to_png(textures, unity, game.resource(key)), "texture"
-        for name, obj in SCENE_TEXTURES.items():
+        for name, obj in EDITION.scene.items():
             yield "tex/%s.png" % name, to_png(textures, unity, game.named("sharedassets1.assets", unity.TEXTURE, obj)), "texture"
 
         # Układ ekranów i obrazy, których używają tylko one.
-        layout = screens.Exporter(game)
+        layout = screens.Exporter(game, EDITION)
         yield "ui.json", layout.export(), "layout"
         for name, (file, path_id) in layout.textures.items():
             yield "tex/%s.png" % name, to_png(textures, unity, game.file(file).reader(path_id)), "texture"
@@ -109,34 +84,36 @@ def convert(apk_path, target):
         for i, picture in enumerate(cracks(textures.decode(w, h, fmt, data)), 1):
             yield "tex/crack_%d.png" % i, textures.png(picture), "texture"
 
-        for name, obj in FONTS.items():
+        for name, obj in EDITION.fonts.items():
             yield "font/%s.ttf" % name, unity.read_font(game.named("sharedassets0.assets", unity.FONT, obj)), "font"
 
-        for lang in LANGUAGES:
+        for lang in EDITION.languages:
+            if "localisation/apptext_%s.loc" % lang not in game.resources:
+                continue
             text = unity.read_text(game.resource("localisation/apptext_%s.loc" % lang)).decode("utf-8-sig")
             # Pytania APP… należą do trybu Quick Quiz, którego port nie ma.
             lines = [l.rstrip("\r") for l in text.split("\n")]
             lines = [l for l in lines[1:] if "\t" in l and not re.match(r"APP\d", l)]
             yield "str/%s.tsv" % lang, ("\n".join(lines) + "\n").encode(), "text"
-            logo = "localisedlogoimages/mainlogonoglitter_" + lang.replace("-", "")
-            if logo in game.resources:
+            logo = next((k for k in ("localisedlogoimages/mainlogonoglitter_" + n for n in (lang.replace("-", ""), lang)) if k in game.resources), None)
+            if logo:
                 try:
                     yield "tex/logo_%s.png" % lang, to_png(textures, unity, game.resource(logo)), "texture"
                 except ValueError as e:
                     print("  pominięto logo %s: %s" % (lang, e))
 
-        if target in CAMERAS:
+        if target in CAMERAS and EDITION.photo_effects:
             yield from props.export(game, z, textures, scripts.script_names(game))
 
-        facts = unity.read_text(game.named("sharedassets1.assets", unity.TEXT, "KIP_Fact_Text")).decode("utf-8-sig")
+        facts = unity.read_text(game.named("sharedassets1.assets", unity.TEXT, EDITION.facts)).decode("utf-8-sig")
         ids = [c[1] for c in (l.rstrip("\r").split("\t") for l in facts.split("\n")) if len(c) >= 3]
         yield "facts.txt", ("\n".join(ids) + "\n").encode(), "text"
 
         headers = audio.SetupHeaders(z.read("lib/arm64-v8a/libunity.so"))
         table = json.loads(unity.read_text(game.resource("audio/sounddata")).decode("utf-8-sig"))
         paths = {s["soundEvent"]: s["soundPath"] for s in table["sounds"]}
-        for event in SOUNDS:
-            key = "audio/sounds/" + paths[event].lower()
+        for event in EDITION.sounds:
+            key = "audio/sounds/" + paths[EDITION.sound_numbers.get(event, event)].lower()
             # Ścieżka może wskazywać plik albo folder z wariantami losowanymi przy odtwarzaniu.
             clips = [key] if key in game.resources else sorted(k for k in game.resources if k.startswith(key + "/"))
             if not clips:
@@ -177,7 +154,7 @@ def program_with_icon(apk_path, program):
     """The Switch program (NRO) with the icon of the user's own APK."""
     import nro
     with zipfile.ZipFile(apk_path) as z:
-        return nro.with_icon(program, nro.jpeg(z.read(ICON)))
+        return nro.with_icon(program, nro.jpeg(z.read(EDITION.icon)))
 
 
 def build(apk_path, target, program, progress=None):
@@ -185,7 +162,7 @@ def build(apk_path, target, program, progress=None):
     SD card of the Switch, a VPK for the Vita or an IPA for iOS. Used by the web page."""
     if target not in TARGETS:
         raise ValueError("brak portu na to urządzenie: " + target)
-    info = apkverify.verify(apk_path)
+    info = apkverify.verify(apk_path, EDITION)
     if not info["known"]:
         raise apkverify.ApkError("Nieznane wydanie aplikacji: %s" % info["versionName"])
     entries = []
@@ -198,9 +175,10 @@ def build(apk_path, target, program, progress=None):
         import ipa
         import vpk
         with zipfile.ZipFile(apk_path) as z:
-            icon = z.read(ICON)
-        return (vpk if target == "vita" else ipa).pack(program, icon, [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)])
-    root = TARGETS[target]
+            icon = z.read(EDITION.icon)
+        files = [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)]
+        return vpk.pack(program, icon, files, EDITION.program, EDITION.titles) if target == "vita" else ipa.pack(program, icon, files, EDITION.program)
+    root = folder(target)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:     # pictures and sounds are compressed already
         z.writestr(root + ".nro", program_with_icon(apk_path, program))
@@ -219,7 +197,7 @@ def extract(args, info):
     if args.nro:
         with open(args.nro, "rb") as f:
             program = program_with_icon(args.apk, f.read())
-    root = os.path.join(args.out, *TARGETS[args.target].split("/"))
+    root = os.path.join(args.out, *folder(args.target).split("/"))
     check_output(args.out, root)
     old = []
     try:
@@ -271,7 +249,7 @@ def main():
     b.add_argument("--target", choices=sorted(TARGETS), default="switch")
     args = ap.parse_args()
     try:
-        info = apkverify.verify(args.apk)
+        info = apkverify.verify(args.apk, EDITION)
         describe(info)
         if args.command == "extract":
             extract(args, info)

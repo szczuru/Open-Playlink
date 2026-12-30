@@ -4,12 +4,23 @@ ifeq ($(strip $(VITASDK)),)
 $(error "Please set VITASDK in your environment")
 endif
 
+# `make EDITION=decades` builds the sequel, "Knowledge is Power: Decades".
+ifeq ($(EDITION),decades)
+TARGET		:=	decades
+BUILD		:=	build-decades
+TITLE		:=	Knowledge is Power: Decades
+TITLE_ID	:=	OPLK00002
+APP_FOLDER	:=	knowledge-is-power-decades
+DEFINES		:=	-DKIP_DECADES
+else
 TARGET		:=	kip
+BUILD		:=	build
 TITLE		:=	Knowledge is Power
 TITLE_ID	:=	OPLK00001
+APP_FOLDER	:=	knowledge-is-power
+endif
 # The version is in app.json. The system accepts only NN.NN, so 1.0 is 01.00 there.
-VITA_VERSION	?=	$(shell sed -n 's/^  "version": "\([0-9]*\)\.\([0-9]*\)".*/0\1.0\2/p' ../../../app.json | sed 's/0*\([0-9][0-9]\)\.0*\([0-9][0-9]\)$$/\1.\2/')
-BUILD		:=	build
+VITA_VERSION	?=	$(shell sed -n 's/^  "version": "\([0-9]*\)\.\([0-9]*\)".*/0\1.0\2/p' ../../../../$(APP_FOLDER)/app.json | sed 's/0*\([0-9][0-9]\)\.0*\([0-9][0-9]\)$$/\1.\2/')
 
 BIN		:=	$(VITASDK)/bin
 CXX		:=	$(BIN)/arm-vita-eabi-g++
@@ -18,7 +29,7 @@ OBJECTS		:=	$(addprefix $(BUILD)/,$(notdir $(SOURCES:.cpp=.o)))
 VPATH		:=	. ../common ../../core
 
 CXXFLAGS	:=	-std=gnu++17 -O3 -fno-math-errno -mcpu=cortex-a9 -mfpu=neon -ffunction-sections -DNDEBUG \
-			-Wall -Wextra -Wno-missing-field-initializers -Wno-psabi -fno-rtti -fno-exceptions -MMD -MP
+			-Wall -Wextra -Wno-missing-field-initializers -Wno-psabi -fno-rtti -fno-exceptions -MMD -MP $(DEFINES)
 LIBS		:=	-lvita2d -lfreetype -lpng16 -ljpeg -lz -lbz2 -lm \
 			-lSceDisplay_stub -lSceGxm_stub -lSceSysmodule_stub -lSceCommonDialog_stub -lScePgf_stub -lScePvf_stub \
 			-lSceCamera_stub -lSceCtrl_stub -lSceTouch_stub -lSceAudio_stub -lSceAppUtil_stub -lSceAppMgr_stub \

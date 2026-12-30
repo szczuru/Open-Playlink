@@ -25,7 +25,7 @@ def icons(picture):
         yield name, out.getvalue()
 
 
-def pack(package, picture, assets):
+def pack(package, picture, assets, folder):
     """The IPA with the icons and (relative path, bytes) of every asset."""
     out = io.BytesIO()
     with zipfile.ZipFile(io.BytesIO(package)) as old, zipfile.ZipFile(out, "w") as z:
@@ -34,7 +34,7 @@ def pack(package, picture, assets):
             raise ValueError("to nie jest pakiet IPA")
         root = "Payload/%s/" % apps.pop()
         new = {root + name: data for name, data in icons(picture)}
-        new.update((root + "kip/" + path, data) for path, data in assets)       # read by the port from its bundle
+        new.update((root + folder + "/" + path, data) for path, data in assets)       # read by the port from its bundle
         for item in old.infolist():
             if item.filename not in new:
                 z.writestr(item, old.read(item), zipfile.ZIP_DEFLATED)      # keeps the mark of an executable file

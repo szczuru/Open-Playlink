@@ -2,6 +2,8 @@
 
 Nieoficjalny kontroler do gry na PS4, napisany od nowa w C++17. Buduje się na Nintendo Switch, PS Vita (homebrew) i iOS (sideload). Kod nie zawiera assetów gry; przygotowuje je [`byo-apk`](../byo-apk/README.md) z APK użytkownika. Bez nich aplikacja działa na prostych kształtach i czcionce systemowej.
 
+Z tego samego kodu powstaje druga gra, „Wiedza to Potęga: Dekady”: `make EDITION=decades` na każdej platformie. Co ją różni, opisuje [jej katalog](../../knowledge-is-power-decades/README.md).
+
 ## Budowanie na Switcha
 
 Wymagane devkitPro z devkitA64 i libnx. W powłoce MSYS2 z devkitPro:
@@ -40,7 +42,7 @@ Port szuka zasobów w pakiecie (`app0:kip/`), a gdy ich tam nie ma, w `ux0:data/
 
 Sterowanie: dotyk albo kursor (gałki lub krzyżak, **krzyżyk** = dotknięcie), **kółko** = wstecz, **START** = menu.
 
-Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`) i jej rekwizytami: czapką, wąsami, makijażem i tłem (`FaceProps`). Twarz znajduje `FaceFinder` na podstawie modelu z APK. Liczba zdjęć kamery na sekundę trafia do `log.txt`. Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
+Ekrany składa układ graficzny (`GpuCanvas` + `vita_gpu.hpp`), a procesor tylko raz przygotowuje każdy nowy obrazek. Użyta jest vita2d, a nie vitaGL, bo vitaGL wymaga od gracza wyciągnięcia z konsoli `libshacccg.suprx`. Po wyborze postaci przednia kamera robi zdjęcie gracza (`PhotoBooth` + `vita_camera.hpp`) z filtrem kolorów tej postaci (`PhotoFilter`) i jej rekwizytami: czapką, wąsami, makijażem i tłem (`FaceProps`). Twarz znajduje `FaceFinder` na podstawie modelu z APK. Podgląd na Vicie jest liczony w 240×240, a samo zdjęcie jeszcze raz w 480×480. Wątek kamery ma niższy priorytet niż wątki rysujące ekran. Liczba zdjęć kamery na sekundę trafia do `log.txt`. Kamera działa tylko na tym ekranie, a zdjęcie zostaje w pamięci i trafia wyłącznie do PS4. Bez kamery (PlayStation TV) albo na życzenie gracza portretem jest postać.
 
 Zwykłe, rozciągane i brokatowe obrazki `GpuCanvas::direct` daje układowi graficznemu prosto z atlasu, więc nowy ekran nie czeka na procesor. Obrazki i dźwięki są wczytywane na starcie (`App::preload`). Przy każdej zmianie ekranu `log.txt` dostaje czas jego pierwszego obrazu.
 

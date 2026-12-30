@@ -14,10 +14,18 @@ inline Colour mix(Colour a, Colour b, float t) {
     return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
 }
 
-struct Character { const char *id, *picture; };
+constexpr float kPrismDepth = 458;       // from the axis of the matching prism to its side in front, units on the screen
+
+struct Character { const char *id, *picture, *node; };
 inline const Character kCharacters[] = {
-    {"MOUNTAINEER", "mountaineer"}, {"HOTDOGMAN", "hotdog"}, {"SPACEMAN", "spaceman"}, {"MAGICIAN", "wizard"},
-    {"COWGIRL", "cowgirl"}, {"GOFF", "princess"}, {"SCIENTIST", "scientist"}, {"LOVER", "skulllady"}};
+#ifdef KIP_DECADES
+    {"COUNTRY", "country", "Country"}, {"HIP_HOP", "hiphop", "HipHop"}, {"FASHION", "fashion", "Fashion"}, {"ROCKER", "rocker", "Rocker"},
+    {"ELECTRO", "electro", "Electro"}, {"FUTURE", "internet", "Internet"}, {"POPCORN", "popcorn", "Popcorn"}, {"GAMER", "gamer", "Gamer"}};
+#else
+    {"MOUNTAINEER", "mountaineer", "Mountaineer"}, {"HOTDOGMAN", "hotdog", "Hotdogman"}, {"SPACEMAN", "spaceman", "Spaceman"},
+    {"MAGICIAN", "wizard", "Wizard"}, {"COWGIRL", "cowgirl", "CowGirl"}, {"GOFF", "princess", "GothPrincess"},
+    {"SCIENTIST", "scientist", "Scientist"}, {"LOVER", "skulllady", "Lover"}};
+#endif
 
 struct LanguageName { const char *code, *name; };
 inline const LanguageName kLanguages[] = {
@@ -34,6 +42,16 @@ inline const char* powerSuffix(int type) {
     case kConceal: return "Conceal";
     case kPaint: return "Paint";
     case kFlashpoints: return "Flashpoints";
+#ifdef KIP_DECADES
+    case kLockdown: return "Hotspot";
+    case kZip: return "Zip";
+    case kBug: return "Simon";
+    case kBeatBox: return "BeatBox";
+    case kFiftyFifty: return "FiftyFifty";
+    case kLetterScatter: return "LetterScatter";
+    case kDisco: return "DiscoInferno";
+    case kDoubleTrouble: return "DoubleTrouble";
+#endif
     case kPaintFreeze: return "PaintFreeze";
     case kFreezeBomb: return "FreezeBomb";
     case kPaintConceal: return "PaintConceal";

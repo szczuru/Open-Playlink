@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test narzędzia na własnym APK: python test_tool.py gra.apk KATALOG_ROBOCZY
+"""Test narzędzia na własnym APK: python test_tool.py gra.apk KATALOG_ROBOCZY [decades]
 
 W katalogu roboczym powstają kopie testowe i komplet assetów; można go potem usunąć.
 """
@@ -9,7 +9,8 @@ import os
 import subprocess
 import sys
 
-TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kip_assets.py")
+TOOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), (sys.argv[3:] or ["kip"])[0] + "_assets.py")
+PROGRAM = os.path.basename(TOOL).split("_")[0]
 
 
 def run(*args):
@@ -46,11 +47,11 @@ def main():
     if r.returncode:
         print(r.stderr)
     else:
-        root = os.path.join(out, "switch", "kip")
+        root = os.path.join(out, "switch", PROGRAM)
         manifest = json.load(open(os.path.join(root, "manifest.json"), encoding="utf-8"))
         good = all(hashlib.sha256(open(os.path.join(root, f["path"]), "rb").read()).hexdigest() == f["sha256"] for f in manifest["files"])
         check("%d plików zgodnych z manifestem" % len(manifest["files"]), good and len(manifest["files"]) > 100)
-        other = os.path.join(work, "cudzy", "switch", "kip")
+        other = os.path.join(work, "cudzy", "switch", PROGRAM)
         os.makedirs(other, exist_ok=True)
         open(os.path.join(other, "zdjecie.txt"), "w").write("x")
         r = run("extract", apk, "--out", os.path.join(work, "cudzy"))
