@@ -58,6 +58,11 @@ public:
     // Corners keep their size: `margin` is left, top, right, bottom as parts of the picture, w and h its size on the screen.
     void box(const Picture& p, const Matrix& m, const Rect& to, const float margin[4], float w, float h, uint32_t tint, bool middle = true);
 
+    // A ring with soft edges, of so many straight pieces.
+    void band(const Matrix& m, float cx, float cy, float inner, float outer, int pieces, uint32_t colour);
+    // Part of a picture, uncovered around a corner (method 2), the middle of a side (3) or the middle (4), like Unity's filled images.
+    void pie(const Picture& p, const Matrix& m, const Rect& to, int method, int origin, float amount, bool clockwise, uint32_t tint);
+
     // --- texts; sizes are heights of the letter box in units of the matrix ---
     int font(const std::string& file, int fallback = -1);   // number of a font; `fallback` has the letters that this one lacks
     struct Line { std::u32string text; float width = 0; };
@@ -78,6 +83,7 @@ private:
     void ask(const std::string& name, bool now);
     Picture store(const std::string& name, int w, int h, const uint32_t* px);
     void quad(int texture, const Matrix& m, const Rect& to, const Rect& from, uint32_t tint, bool light);
+    void shape(int texture, const Gpu::Vertex* corners, int n, uint32_t tint, bool light);
     void flush();
     void makeRoom(size_t bytes);
     Font* use(int& font, char32_t c);
@@ -93,7 +99,7 @@ private:
     std::unique_ptr<Loader> loader_;
     std::vector<Rect> clips_;
     std::vector<Gpu::Vertex> batch_;
-    int texture_ = 0, white_ = 0;
+    int texture_ = 0, white_ = 0, edge_ = 0;
     uint32_t tint_ = 0;
     bool light_ = false;
     std::vector<std::unique_ptr<Font>> fonts_;

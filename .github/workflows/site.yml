@@ -52,9 +52,16 @@ jobs:
         working-directory: .
         run: |
           kip=apps/knowledge-is-power/port/core
-          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address -DTTR_OWN_TCP apps/ticket-to-ride/port/tests/play.cpp apps/ticket-to-ride/port/core/*.cpp \
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address -DPLAYLINK_OWN_TCP apps/ticket-to-ride/port/tests/play.cpp apps/ticket-to-ride/port/core/*.cpp \
             shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -pthread -o /tmp/play
           for game in 1 2 3 4 5 6; do /tmp/play $game; done
+      - name: Planet of the Apes with a made-up PS4
+        working-directory: .
+        run: |
+          kip=apps/knowledge-is-power/port/core
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address -DPLAYLINK_OWN_TCP apps/planet-of-the-apes/port/tests/play.cpp apps/planet-of-the-apes/port/core/*.cpp \
+            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp $kip/discovery.cpp -pthread -o /tmp/play
+          /tmp/play
 
   switch:
     runs-on: ubuntu-latest
@@ -65,6 +72,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/switch -j4
       - run: make -C apps/ticket-to-ride/port/platform/switch -j4
+      - run: make -C apps/planet-of-the-apes/port/platform/switch -j4
       - uses: actions/upload-artifact@v4
         with:
           name: switch
@@ -80,6 +88,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/vita -j4
       - run: make -C apps/ticket-to-ride/port/platform/vita -j4
+      - run: make -C apps/planet-of-the-apes/port/platform/vita -j4
       - uses: actions/upload-artifact@v4
         with:
           name: vita
@@ -97,6 +106,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/deck -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/deck -j4
       - run: make -C apps/ticket-to-ride/port/platform/deck -j4
+      - run: make -C apps/planet-of-the-apes/port/platform/deck -j4
       - name: Start them without assets
         env:
           SDL_AUDIODRIVER: dummy
@@ -104,7 +114,7 @@ jobs:
           LANG: pl_PL.UTF-8
         run: |
           mkdir -p shots
-          for program in knowledge-is-power/port/platform/deck/kip knowledge-is-power/port/platform/deck/decades hidden-agenda/port/platform/deck/hidden-agenda ticket-to-ride/port/platform/deck/ticket-to-ride; do
+          for program in knowledge-is-power/port/platform/deck/kip knowledge-is-power/port/platform/deck/decades hidden-agenda/port/platform/deck/hidden-agenda ticket-to-ride/port/platform/deck/ticket-to-ride planet-of-the-apes/port/platform/deck/planet-of-the-apes; do
             name=$(basename $program)
             mkdir -p run/$name && cp apps/$program run/$name/
             timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" run/$name/$name --picture shots/$name-none.ppm 1
@@ -127,6 +137,7 @@ jobs:
             apps/*/port/platform/deck/decades
             apps/*/port/platform/deck/hidden-agenda
             apps/*/port/platform/deck/ticket-to-ride
+            apps/*/port/platform/deck/planet-of-the-apes
           if-no-files-found: error
 
   # GitHub often has no Mac for us. A program for iOS is built only when its code has changed; see .github/ios_programs.py.

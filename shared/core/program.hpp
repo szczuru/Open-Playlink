@@ -22,6 +22,7 @@ struct System {
     std::string device, language;       // like "pl" or "en-us"
     uint32_t ip = 0, mask = 0;          // of the network, in host order; 0 when unknown
     std::function<void(void*, size_t)> random;
+    std::function<void(int)> vibrate;   // for so many milliseconds; empty when the device cannot
     size_t pictureMemory = 0;           // most bytes that pictures may take
     float safeTop = 0, safeBottom = 0;  // of a phone: hidden by its camera and its corners
 };

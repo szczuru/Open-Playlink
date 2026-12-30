@@ -209,6 +209,30 @@ private:
     std::map<int, int> fingers_;
 };
 
+// --- vibration --------------------------------------------------------------
+
+class Vibration {
+public:
+    void begin(int ms) { until_ = seconds() + std::max(ms, 40) * 0.001; if (!on_) send(on_ = true); }       // a shorter one is not felt
+    void tick() { if (on_ && seconds() >= until_) send(on_ = false); }
+    void end() { if (on_) send(on_ = false); }
+private:
+    void send(bool on) {
+        static const std::pair<HidNpadIdType, HidNpadStyleTag> kinds[] = {{HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld}, {HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual},
+                                                                          {HidNpadIdType_No1, HidNpadStyleTag_NpadFullKey}};
+        HidVibrationValue v[2];
+        for (auto& x : v) { x.amp_low = x.amp_high = on ? 0.35f : 0; x.freq_low = 160; x.freq_high = 320; }
+        for (int i = 0; i < 3; ++i) {
+            if (!(hidGetNpadStyleSet(kinds[i].first) & kinds[i].second)) continue;
+            if (!ready_[i]) ready_[i] = R_SUCCEEDED(hidInitializeVibrationDevices(devices_[i], 2, kinds[i].first, kinds[i].second));
+            if (ready_[i]) hidSendVibrationValues(devices_[i], v, 2);
+        }
+    }
+    HidVibrationDeviceHandle devices_[3][2]{};
+    bool ready_[3] = {}, on_ = false;
+    double until_ = 0;
+};
+
 // ----------------------------------------------------------------------------
 
 int main(int, char**) {
@@ -225,6 +249,8 @@ int main(int, char**) {
         system.device = "Nintendo Switch";
         system.language = systemLanguage();
         system.random = [](void* to, size_t size) { randomGet(to, size); };
+        Vibration vibration;
+        system.vibrate = [&vibration](int ms) { vibration.begin(ms); };
         // As an applet in the album there is far less memory.
         system.pictureMemory = appletGetAppletType() == AppletType_Application ? 512u << 20 : 128u << 20;
         network(system);
@@ -247,6 +273,7 @@ int main(int, char**) {
             input.poll(*program, (float)std::min(now - last, 0.1));
             last = now;
             program->update(now);
+            vibration.tick();
             if (program->playing() != awake) keepAwake(awake = program->playing());
             u32 stride;
             auto* pixels = (uint32_t*)framebufferBegin(&fb, &stride);
@@ -255,11 +282,13 @@ int main(int, char**) {
             framebufferEnd(&fb);
             TextRequest request;
             if (program->textWanted(request)) {
+                vibration.end();
                 askText(*program, request);
                 input.refresh();
                 last = seconds();
             }
         }
+        vibration.end();
         // Lets the console know before the sockets are closed.
         program->leave();
         for (const double end = seconds() + 0.6; seconds() < end;) { program->network(seconds()); svcSleepThread(10000000); }

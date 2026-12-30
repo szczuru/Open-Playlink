@@ -4,7 +4,7 @@ SHARED		:=	$(dir $(lastword $(MAKEFILE_LIST)))..
 APP_ROOT	:=	$(PORT)/..
 KIP			:=	$(SHARED)/../apps/knowledge-is-power/port
 SOURCES		:=	$(wildcard $(PORT)/core/*.cpp $(SHARED)/core/*.cpp $(SHARED)/platform/common/*.cpp) \
-				$(KIP)/core/json.cpp $(KIP)/core/text.cpp $(KIP)/platform/common/bsd_udp.cpp
+				$(KIP)/core/discovery.cpp $(KIP)/core/json.cpp $(KIP)/core/text.cpp $(KIP)/platform/common/bsd_udp.cpp
 # In app.json.
 VERSION		:=	$(shell sed -n 's/^  "version": "\([0-9.]*\)".*/\1/p' $(APP_ROOT)/app.json)
 ifeq ($(strip $(VERSION)),)

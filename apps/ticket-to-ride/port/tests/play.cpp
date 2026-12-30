@@ -70,7 +70,7 @@ struct Tcp : ITcp {
     }
     void close() override { net.open = false; }
 };
-std::unique_ptr<ITcp> ttr::createTcp() { return std::make_unique<Tcp>(); }
+std::unique_ptr<ITcp> playlink::createTcp() { return std::make_unique<Tcp>(); }
 
 static std::string big(uint32_t v) { return {(char)(v >> 24), (char)(v >> 16), (char)(v >> 8), (char)v}; }
 

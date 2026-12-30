@@ -16,6 +16,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 
 ## Bez plików z gier
 

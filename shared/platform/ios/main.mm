@@ -163,6 +163,10 @@ private:
     _system.device = modelName() + ", iOS " + UIDevice.currentDevice.systemVersion.UTF8String;
     _system.language = systemLanguage();
     _system.random = [](void* to, size_t size) { arc4random_buf(to, size); };
+    _system.vibrate = [](int ms) {
+        static UIImpactFeedbackGenerator* tap = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
+        if (ms < 100) [tap impactOccurred]; else AudioServicesPlaySystemSound(kSystemSoundID_Vibrate);
+    };
     _system.pictureMemory = 256u << 20;
     wifi(_system.ip, _system.mask);
     _mixer = std::make_unique<Mixer>();

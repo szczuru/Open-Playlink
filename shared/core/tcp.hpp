@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace ttr {
+namespace playlink {
 
 struct ITcp {
     enum State { Closed, Opening, Open };
@@ -17,4 +17,4 @@ struct ITcp {
 
 std::unique_ptr<ITcp> createTcp();
 
-} // namespace ttr
+} // namespace playlink

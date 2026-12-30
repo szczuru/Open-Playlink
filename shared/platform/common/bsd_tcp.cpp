@@ -1,5 +1,5 @@
-#ifndef TTR_OWN_TCP
-#include "tcp.hpp"
+#ifndef PLAYLINK_OWN_TCP
+#include "../../core/tcp.hpp"
 
 #include <arpa/inet.h>
 #include <cerrno>
@@ -12,7 +12,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-namespace ttr {
+namespace playlink {
 namespace {
 
 class BsdTcp : public ITcp {
@@ -90,5 +90,5 @@ private:
 
 std::unique_ptr<ITcp> createTcp() { return std::make_unique<BsdTcp>(); }
 
-} // namespace ttr
+} // namespace playlink
 #endif

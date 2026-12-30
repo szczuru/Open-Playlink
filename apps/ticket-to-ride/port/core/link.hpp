@@ -3,13 +3,15 @@
 #include "../../../knowledge-is-power/port/core/transport.hpp"
 #include "engine.hpp"
 #include "proto.hpp"
-#include "tcp.hpp"
+#include "../../../../shared/core/tcp.hpp"
 
 #include <functional>
 #include <map>
 #include <set>
 
 namespace ttr {
+
+using playlink::ITcp;
 
 enum SeatColour { SeatYellow, SeatGreen, SeatRed, SeatBlue, SeatPurple, SeatColourCount };
 

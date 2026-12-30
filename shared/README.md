@@ -6,6 +6,8 @@ Używają jej porty od „Ukrytego Planu” wzwyż. „Wiedza to Potęga” pows
 |---|---|
 | `core/program.hpp` | czym port jest dla platformy (`Program`) i co od niej dostaje (`Machine`) |
 | `core/painter.*` | obrazy, ramki i teksty zamieniane na trójkąty |
+| `core/ugui.*`, `byo/ugui.py` | ekrany zrobione w UI Unity: układ według jego reguł, grafiki, teksty, przyciski; narzędzie czyta je ze sceny |
+| `core/tcp.hpp` | połączenie TCP, które nigdy nie czeka |
 | `platform/common` | rysowanie procesorem (Switch, testy) i mikser dźwięku |
 | `platform/<platforma>` | program główny i `app.mk`, który dołącza Makefile portu |
 | `byo` | wspólna część narzędzi: sprawdzenie APK, składanie paczek, czcionki |

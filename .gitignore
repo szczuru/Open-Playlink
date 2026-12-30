@@ -18,6 +18,7 @@ build/
 /apps/knowledge-is-power/port/platform/deck/decades
 /apps/hidden-agenda/port/platform/deck/hidden-agenda
 /apps/ticket-to-ride/port/platform/deck/ticket-to-ride
+/apps/planet-of-the-apes/port/platform/deck/planet-of-the-apes
 build-*/
 *.map
 /_site/

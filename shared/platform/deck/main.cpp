@@ -369,6 +369,10 @@ int main(int argc, char** argv) {
         static std::random_device source;
         for (size_t i = 0; i < size; ++i) ((uint8_t*)to)[i] = (uint8_t)source();
     };
+    system.vibrate = [](int ms) {
+        for (int i = 0; i < SDL_NumJoysticks(); ++i)
+            if (auto* c = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i))) SDL_GameControllerRumble(c, 0x6000, 0x6000, (Uint32)std::max(ms, 40));    // a shorter one is not felt
+    };
     system.pictureMemory = 512u << 20;
     network(system);
 

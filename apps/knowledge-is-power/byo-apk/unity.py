@@ -142,12 +142,13 @@ def read_font(r):
     raise ValueError("brak danych fontu")
 
 
-def read_texture(r):
-    """(name, width, height, format, level-0 bytes)"""
+def read_texture(r, old=False):
+    """(name, width, height, format, level-0 bytes); `old`: of Unity 5"""
     name = r.string()
-    r.unpack("i")
-    r.unpack("B")
-    r.align()
+    if not old:
+        r.unpack("i")
+        r.unpack("B")
+        r.align()
     w, h, _, fmt, _ = r.unpack("5i")
     r.unpack("3B")   # isReadable, + alignment / streaming flags
     r.align()

@@ -1,10 +1,12 @@
 """APK identity checks: package/version from the binary manifest and a full
-cryptographic verification of APK Signature Scheme v2 (standard library only).
+cryptographic verification of its signature, scheme v2 or the older v1 (standard library only).
 
 A valid signature proves that the file is the publisher's unmodified release.
 It cannot prove that the person running this tool obtained it legally.
 """
+import base64
 import hashlib
+import re
 import struct
 import zipfile
 
@@ -15,6 +17,9 @@ RSA_PKCS1 = {
     0x0103: ("sha256", bytes.fromhex("3031300d060960864801650304020105000420")),
     0x0104: ("sha512", bytes.fromhex("3051300d060960864801650304020305000440")),
 }
+# The old scheme allows MD5 too; the list of known files (SHA-256) is what decides then.
+V1_DIGESTS = {"sha256": RSA_PKCS1[0x0103][1], "sha1": bytes.fromhex("3021300906052b0e03021a05000414"),
+              "md5": bytes.fromhex("3020300c06082a864886f70d020505000410")}
 
 
 class ApkError(Exception):
@@ -182,11 +187,74 @@ def verify_v2(apk):
     return hashlib.sha256(cert).hexdigest()
 
 
+def _children(buf, p, end):
+    while p < end:
+        tag, a, b = _der(buf, p)
+        yield tag, p, a, b
+        p = b
+
+
+def _sections(text):
+    """The parts of a META-INF file: (its bytes, its attributes). Long lines go on after a space."""
+    for part in re.findall(rb"(?:[^\r\n]+(?:\r\n|\n|\r))+(?:\r\n|\n|\r)?", text):
+        lines = re.sub(rb"(?:\r\n|\n|\r) ", b"", part).decode("utf-8").splitlines()
+        yield part, dict(line.split(": ", 1) for line in lines if ": " in line)
+
+
+def verify_v1(path):
+    """Verifies the older signature, of every file in the APK; returns the certificate SHA-256."""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        signer, = [n for n in names if re.fullmatch(r"META-INF/[^/]+\.RSA", n)] or [None]
+        if signer is None:
+            raise ApkError("Brak podpisu APK (plik przepakowany?)")
+        p7, sf, manifest = z.read(signer), z.read(signer[:-3] + "SF"), z.read("META-INF/MANIFEST.MF")
+        _, a, b = _der(p7, 0)
+        content = list(_children(p7, a, b))[1]                      # after the kind of the content
+        _, a, b = _der(p7, content[2])                              # SignedData
+        parts = list(_children(p7, a, b))
+        certs, signers = [x for x in parts if x[0] == 0xA0][0], parts[-1]
+        _, at, _, end = next(_children(p7, certs[2], certs[3]))
+        cert = p7[at:end]
+        _, a, b = _der(cert, 0)
+        _, a, b = _der(cert, a)
+        fields = [x for x in _children(cert, a, b) if x[0] != 0xA0]
+        spki = cert[fields[5][1]:fields[5][3]]
+        _, _, a, b = next(_children(p7, signers[2], signers[3]))
+        info = list(_children(p7, a, b))
+        if any(x[0] == 0xA0 for x in info):
+            raise ApkError("Nieobsługiwany rodzaj podpisu")
+        signature = [p7[x[2]:x[3]] for x in info if x[0] == 4][0]
+        n, e = _rsa_key(spki)
+        k = (n.bit_length() + 7) // 8
+        plain = pow(int.from_bytes(signature, "big"), e, n).to_bytes(k, "big")
+        tails = [b"\0" + prefix + hashlib.new(name, sf).digest() for name, prefix in V1_DIGESTS.items()]
+        if plain not in [b"\0\x01" + b"\xff" * (k - 2 - len(tail)) + tail for tail in tails]:
+            raise ApkError("Podpis APK jest nieprawidłowy")
+
+        def right(attributes, key, data):
+            found = [(name, attributes[label + key]) for name, label in (("sha256", "SHA-256"), ("sha1", "SHA1")) if label + key in attributes]
+            return found and all(base64.b64decode(v) == hashlib.new(name, data).digest() for name, v in found)
+
+        if not right(next(_sections(sf))[1], "-Digest-Manifest", manifest):
+            raise ApkError("Spis plików APK nie zgadza się z podpisem")
+        listed = {attributes["Name"]: attributes for _, attributes in _sections(manifest) if "Name" in attributes}
+        for name in names:
+            if name.endswith("/") or name.startswith("META-INF/"):
+                continue
+            if name not in listed or not right(listed[name], "-Digest", z.read(name)):
+                raise ApkError("Zawartość APK nie zgadza się z podpisem (plik zmodyfikowany): " + name)
+    return hashlib.sha256(cert).hexdigest()
+
+
 def verify(path, edition):
     """Full check against what `edition` (editions.py) expects. Returns a dict describing the APK or raises ApkError."""
     with open(path, "rb") as f:
         apk = f.read()
-    cert = verify_v2(apk)
+    try:
+        cert = verify_v1(path) if getattr(edition, "old_signature", False) else verify_v2(apk)
+    except (zipfile.BadZipFile, KeyError, struct.error, IndexError, ValueError) as e:
+        raise ApkError("Nie można sprawdzić podpisu APK: %s" % e)
     if cert != edition.certificate:
         raise ApkError("APK podpisany innym certyfikatem niż oryginalny wydawca: " + cert)
     try:

@@ -39,6 +39,7 @@ PROGRAMS = {
     "decades": (KIP, "decades", COMMON + [KIP + "/platform/ios", "apps/knowledge-is-power-decades/app.json"]),
     "hidden-agenda": ("apps/hidden-agenda/port", "", own("hidden-agenda")),
     "ticket-to-ride": ("apps/ticket-to-ride/port", "", own("ticket-to-ride")),
+    "planet-of-the-apes": ("apps/planet-of-the-apes/port", "", own("planet-of-the-apes")),
 }
 
 

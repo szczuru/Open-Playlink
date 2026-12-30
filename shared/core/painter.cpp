@@ -153,6 +153,7 @@ Painter::~Painter() {
     for (auto& p : pictures_) if (p.second.p.texture) gpu_.release(p.second.p.texture);
     for (auto& p : pages_) gpu_.release(p.texture);
     if (white_) gpu_.release(white_);
+    if (edge_) gpu_.release(edge_);
 }
 
 void Painter::begin(int w, int h) {
@@ -258,18 +259,23 @@ void Painter::flush() {
 
 void Painter::quad(int texture, const Matrix& m, const Rect& to, const Rect& from, uint32_t tint, bool light) {
     if (!texture || !(tint >> 24) || to.w == 0 || to.h == 0) return;
-    using V = Gpu::Vertex;
-    V poly[12];
-    int n = 4;
+    Gpu::Vertex v[4];
     for (int i = 0; i < 4; ++i) {
         const float px = i == 1 || i == 2, py = i > 1;
         const Vec p = m(to.x + px * to.w, to.y + py * to.h);
-        poly[i] = {p.x, p.y, from.x + px * from.w, from.y + py * from.h};
+        v[i] = {p.x, p.y, from.x + px * from.w, from.y + py * from.h};
     }
+    shape(texture, v, 4, tint, light);
+}
+
+void Painter::shape(int texture, const Gpu::Vertex* corners, int n, uint32_t tint, bool light) {
+    using V = Gpu::Vertex;
+    V poly[12];
+    std::copy_n(corners, n, poly);
     const Rect c = clipped();
     if (c.w <= 0 || c.h <= 0) return;
     float x0 = poly[0].x, x1 = x0, y0 = poly[0].y, y1 = y0;
-    for (int i = 1; i < 4; ++i) { x0 = std::min(x0, poly[i].x); x1 = std::max(x1, poly[i].x); y0 = std::min(y0, poly[i].y); y1 = std::max(y1, poly[i].y); }
+    for (int i = 1; i < n; ++i) { x0 = std::min(x0, poly[i].x); x1 = std::max(x1, poly[i].x); y0 = std::min(y0, poly[i].y); y1 = std::max(y1, poly[i].y); }
     if (x1 <= c.x || y1 <= c.y || x0 >= c.right() || y0 >= c.bottom()) return;
     if (x0 < c.x || y0 < c.y || x1 > c.right() || y1 > c.bottom()) {
         for (int side = 0; side < 4 && n > 2; ++side) {
@@ -307,6 +313,58 @@ void Painter::box(const Picture& p, const Matrix& m, const Rect& to, const float
     for (int j = 0; j < 3; ++j)
         for (int i = 0; i < 3; ++i)
             if (middle || i != 1 || j != 1) quad(p.texture, m, {x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j]}, {u[i], v[j], u[i + 1] - u[i], v[j + 1] - v[j]}, tint, false);
+}
+
+void Painter::band(const Matrix& m, float cx, float cy, float inner, float outer, int pieces, uint32_t colour) {
+    if (outer <= 0 || !(colour >> 24)) return;
+    static constexpr int kSteps = 16;
+    if (!edge_) {
+        uint32_t px[kSteps * 4];
+        for (int i = 0; i < kSteps * 4; ++i) px[i] = 0xFFFFFF | (uint32_t)((i % kSteps) * 255 / (kSteps - 1)) << 24;
+        edge_ = gpu_.create(kSteps, 4, px, kSteps);
+    }
+    const float unit = 1 / std::max(0.01f, std::sqrt(std::fabs(m.a * m.d - m.b * m.c))), none = 0.5f / kSteps, full = 1 - none;
+    const float half = std::min(unit / 2, (outer - inner) / 4);
+    const float radius[4] = {std::max(0.f, inner - half), inner + half, outer - half, outer + half}, shade[4] = {none, full, full, none};
+    for (int strip = 0; strip < 3; ++strip) {
+        Vec a, b;
+        for (int i = 0; i <= pieces; ++i) {
+            const float angle = 6.2831853f * (float)i / (float)pieces, c = std::cos(angle), s = std::sin(angle);
+            const Vec p = m(cx + c * radius[strip], cy + s * radius[strip]), q = m(cx + c * radius[strip + 1], cy + s * radius[strip + 1]);
+            const Gpu::Vertex v[4] = {{a.x, a.y, shade[strip], 0.5f}, {b.x, b.y, shade[strip + 1], 0.5f}, {q.x, q.y, shade[strip + 1], 0.5f}, {p.x, p.y, shade[strip], 0.5f}};
+            if (i) shape(edge_, v, 4, colour, false);
+            a = p; b = q;
+        }
+    }
+}
+
+// Angles are measured in the picture stretched to a square, as Unity does; y goes up here.
+void Painter::pie(const Picture& p, const Matrix& m, const Rect& to, int method, int origin, float amount, bool clockwise, uint32_t tint) {
+    if (!p.texture || amount <= 0) return;
+    static const float pivots[3][4][2] = {{{0, 0}, {0, 1}, {1, 1}, {1, 0}}, {{0.5f, 0}, {0, 0.5f}, {0.5f, 1}, {1, 0.5f}}, {{0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}, {0.5f, 0.5f}}};
+    // Where it begins when it goes clockwise, in quarters of a circle clockwise from the top.
+    static const int begins[3][4] = {{0, 1, 2, 3}, {3, 0, 1, 2}, {2, 1, 0, 3}};
+    const int kind = std::clamp(method - 2, 0, 2), o = origin & 3;
+    const float cx = pivots[kind][o][0], cy = pivots[kind][o][1], quarter = 1.5707963f, all = quarter * (float)(1 << kind), sweep = all * std::min(amount, 1.f);
+    const float first = quarter * (float)begins[kind][o] + (clockwise ? 0 : all - sweep);
+    auto corner = [&](float angle) {
+        const float dx = std::sin(angle), dy = std::cos(angle);
+        const float tx = std::fabs(dx) < 1e-5f ? 9 : (dx > 0 ? 1 - cx : cx) / std::fabs(dx), ty = std::fabs(dy) < 1e-5f ? 9 : (dy > 0 ? 1 - cy : cy) / std::fabs(dy), t = std::min(tx, ty);
+        return Vec{cx + dx * t, cy + dy * t};
+    };
+    auto vertex = [&](const Vec& v) { const Vec q = m(to.x + v.x * to.w, to.y + (1 - v.y) * to.h); return Gpu::Vertex{q.x, q.y, v.x, 1 - v.y}; };
+    // Cut at the corners of the square: between them the edge is straight.
+    std::vector<float> cuts{first, first + sweep};
+    for (int i = 0; i < 4; ++i) {
+        const float x = (float)(i == 1 || i == 2) - cx, y = (float)(i > 1) - cy;
+        if (std::fabs(x) + std::fabs(y) < 1e-5f) continue;
+        for (float angle = std::atan2(x, y) - 4 * quarter; angle < first + sweep; angle += 4 * quarter) if (angle > first) cuts.push_back(angle);
+    }
+    std::sort(cuts.begin(), cuts.end());
+    for (size_t i = 1; i < cuts.size(); ++i) {
+        const Gpu::Vertex v[3] = {vertex({cx, cy}), vertex(corner(cuts[i - 1])), vertex(corner(cuts[i]))};
+        shape(p.texture, v, 3, tint, false);
+    }
 }
 
 // --- texts ------------------------------------------------------------------
