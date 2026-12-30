@@ -44,7 +44,10 @@ public:
 
     Picture picture(const std::string& name);               // read when needed; the ones unused for longest make room
     Picture keep(const std::string& name, int w, int h, const uint32_t* px);        // made by the program
-    void preload(const std::string& name) { picture(name); }
+    // Reads it on another thread, so that no frame has to wait for the disk and for unpacking.
+    void preload(const std::string& name) { ask(name, false); }
+    bool ready(const std::string& name);                    // true: `picture` will not wait. Otherwise begins to read it.
+    bool loading() const;
 
     void clip(const Rect& r);                               // within the current one, in pixels of the screen
     void unclip();
@@ -68,9 +71,12 @@ public:
 private:
     struct Stored { Picture p; long used = 0; bool kept = false; };
     struct Font;
+    struct Loader;
     struct Glyph { int page = -1; float u0 = 0, v0 = 0, u1 = 0, v1 = 0, x = 0, y = 0, w = 0, h = 0; };
     struct Page { int texture = 0, x = 1, y = 1, row = 0; };
     Picture white();
+    void ask(const std::string& name, bool now);
+    Picture store(const std::string& name, int w, int h, const uint32_t* px);
     void quad(int texture, const Matrix& m, const Rect& to, const Rect& from, uint32_t tint, bool light);
     void flush();
     void makeRoom(size_t bytes);
@@ -84,6 +90,7 @@ private:
     float width_ = 0, height_ = 0;
     long frame_ = 0;
     std::map<std::string, Stored> pictures_;
+    std::unique_ptr<Loader> loader_;
     std::vector<Rect> clips_;
     std::vector<Gpu::Vertex> batch_;
     int texture_ = 0, white_ = 0;

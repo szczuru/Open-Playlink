@@ -60,4 +60,5 @@ $(BUILD):
 clean:
 	rm -rf build-* $(TARGET).ipa
 
+$(OBJECTS:.o=.d): ;
 -include $(OBJECTS:.o=.d)

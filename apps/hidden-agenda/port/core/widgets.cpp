@@ -498,6 +498,7 @@ struct Layout {
         all[3] *= opacity;
         const uint32_t colour = screenColour(all);
         if (!(colour >> 24)) return;
+        if (!p.ready(b.image)) return;                  // it is being read; no frame waits for the disk
         const auto picture = p.picture(b.image);
         if (b.draw == Whole || b.image.empty()) { p.image(picture, w.at, to, colour, {0, 0, 1, 1}, w.light); return; }
         p.box(picture, w.at, to, b.margin, b.w, b.h, colour, b.draw == Box);

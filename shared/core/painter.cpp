@@ -1,4 +1,5 @@
 #include "painter.hpp"
+#include "thread.hpp"
 
 #include "../../apps/knowledge-is-power/port/core/text.hpp"
 
@@ -6,6 +7,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <deque>
+#include <set>
 #include <sys/stat.h>
 
 #define STBTT_STATIC
@@ -79,8 +82,74 @@ uint32_t faded(uint32_t colour, float alpha) {
 
 struct Painter::Font { std::string file; std::vector<uint8_t> data; stbtt_fontinfo info{}; int fallback = -1; bool loaded = false, good = false; float em = 1, up = 0.9f, down = 0.2f; };
 
+struct Unpacked {
+    std::string name;
+    int w = 0, h = 0;
+    uint8_t* px = nullptr;
+    void read(const std::string& folder) {
+        std::vector<uint8_t> file;
+        int n = 0;
+        if (readFile(folder + name, file)) px = stbi_load_from_memory(file.data(), (int)file.size(), &w, &h, &n, 4);
+    }
+};
+
+struct Painter::Loader {
+    explicit Loader(std::string f) : folder(std::move(f)) { working = thread.start([](void* p) { ((Loader*)p)->run(); }, this); }
+    ~Loader() {
+        lock.lock();
+        stop = true;
+        lock.unlock();
+        room.add();
+        work.add();
+        thread.join();
+        for (auto& u : done) stbi_image_free(u.px);
+    }
+    void run() {
+        for (;;) {
+            room.take();            // unpacked pictures take a lot of memory: only a few may wait
+            work.take();
+            Unpacked u;
+            lock.lock();
+            const bool end = stop;
+            if (!end) { u.name = wanted.front(); wanted.pop_front(); }
+            lock.unlock();
+            if (end) return;
+            u.read(folder);
+            lock.lock();
+            done.push_back(u);
+            lock.unlock();
+        }
+    }
+    void want(const std::string& name, bool now) {
+        if (!asked.insert(name).second) return;
+        lock.lock();
+        if (now) wanted.push_front(name); else wanted.push_back(name);
+        lock.unlock();
+        work.add();
+    }
+    bool take(Unpacked& u) {
+        lock.lock();
+        const bool any = !done.empty();
+        if (any) { u = done.front(); done.pop_front(); }
+        lock.unlock();
+        if (!any) return false;
+        room.add();
+        asked.erase(u.name);
+        return true;
+    }
+    const std::string folder;
+    std::set<std::string> asked;            // only used by the main thread
+    Lock lock;
+    Counter room{3}, work{0};
+    std::deque<std::string> wanted;
+    std::deque<Unpacked> done;
+    bool stop = false, working = false;
+    Background thread;
+};
+
 Painter::Painter(Gpu& gpu, std::string pictures, size_t memory) : gpu_(gpu), folder_(std::move(pictures)), memory_(memory) {}
 Painter::~Painter() {
+    loader_.reset();
     for (auto& p : pictures_) if (p.second.p.texture) gpu_.release(p.second.p.texture);
     for (auto& p : pages_) gpu_.release(p.texture);
     if (white_) gpu_.release(white_);
@@ -92,6 +161,11 @@ void Painter::begin(int w, int h) {
     ++frame_;
     clips_.clear();
     batch_.clear();
+    Unpacked u;
+    if (loader_ && loader_->take(u)) {      // one in each frame: they have to be copied for the graphics chip
+        if (!pictures_.count(u.name)) store(u.name, u.w, u.h, (const uint32_t*)u.px);
+        stbi_image_free(u.px);
+    }
     if (pages_.size() > 8) {            // letters of sizes that are long gone
         for (auto& p : pages_) gpu_.release(p.texture);
         pages_.clear();
@@ -115,20 +189,38 @@ Picture Painter::picture(const std::string& name) {
     if (name.empty()) return white();
     auto found = pictures_.find(name);
     if (found != pictures_.end()) { found->second.used = frame_; return found->second.p; }
+    Unpacked u;
+    u.name = name;
+    u.read(folder_);
+    const Picture p = store(name, u.w, u.h, (const uint32_t*)u.px);
+    stbi_image_free(u.px);
+    return p;
+}
+
+Picture Painter::store(const std::string& name, int w, int h, const uint32_t* px) {
     Stored s;
     s.used = frame_;
-    std::vector<uint8_t> file;
-    int w = 0, h = 0, n = 0;
-    if (readFile(folder_ + name, file)) {
-        if (uint8_t* px = stbi_load_from_memory(file.data(), (int)file.size(), &w, &h, &n, 4)) {
-            makeRoom((size_t)w * h * 4);
-            s.p = {gpu_.create(w, h, (const uint32_t*)px, w), w, h};
-            if (s.p.texture) used_ += (size_t)w * h * 4;
-            stbi_image_free(px);
-        }
+    if (px) {
+        makeRoom((size_t)w * h * 4);
+        s.p = {gpu_.create(w, h, px, w), w, h};
+        if (s.p.texture) used_ += (size_t)w * h * 4;
     }
     return pictures_[name] = s, s.p;
 }
+
+void Painter::ask(const std::string& name, bool now) {
+    if (name.empty() || pictures_.count(name)) return;
+    if (!loader_) loader_ = std::make_unique<Loader>(folder_);
+    if (loader_->working) loader_->want(name, now); else picture(name);
+}
+
+bool Painter::ready(const std::string& name) {
+    if (name.empty() || pictures_.count(name)) return true;
+    ask(name, true);                // before those that nobody sees yet
+    return false;
+}
+
+bool Painter::loading() const { return loader_ && !loader_->asked.empty(); }
 
 Picture Painter::keep(const std::string& name, int w, int h, const uint32_t* px) {
     auto& s = pictures_[name];

@@ -78,7 +78,7 @@ public:
     void update(double now) override {
         network(now);
         const float dt = step(time_, now);
-        if (!waiting_.empty()) { painter_.preload(waiting_.back()); waiting_.pop_back(); }
+        if (!waiting_.empty() && !painter_.loading()) { painter_.preload(waiting_.back()); waiting_.pop_back(); }
         aim(dt);
         front_->tick(dt, height_ * 1080 / width_);
         glide(dt);

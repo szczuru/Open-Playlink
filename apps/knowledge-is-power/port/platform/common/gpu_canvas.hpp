@@ -12,6 +12,7 @@ public:
     ~GpuCanvas() override;
 
     size_t textureBudget = 48u << 20;           // bytes
+    double makeBudget = 0;      // seconds: a frame that took longer to make its pictures leaves the others to the next one. 0: no limit
 
     void preload(const std::vector<std::string>& more) override;
     void trim() override;
@@ -46,7 +47,7 @@ private:
     struct Cells { const Image* im; int x[4], y[4]; int step; float us[3][2], vs[3][2]; float px[4], py[4]; };     // see direct()
     struct Pixels { int w = 0, h = 0; std::vector<uint32_t> px; };
     Pixels shrunk(const Cells& c) const;
-    const Texture& source(const Cells& c, bool light, float roundX, float roundY);
+    const Texture& source(const Cells& c, bool light, float roundX, float roundY, bool rim = false);
     struct Grain { float x, y, w, h; };         // the part of the glitter below a picture, in units
     Pixels scaled(const Cells& c, int w, int h, int flip, const Grain* grain) const;
     const Texture& grained(const std::string& key, const Cells& c, const Widget& w, float sx, float sy);
@@ -56,12 +57,15 @@ private:
     void wipe(Placed& p, const WipeTable& w);
     void quad(const Texture& t, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, uint32_t tint, bool light = false);
     void polygon(int texture, const Vertex* v, int count, uint32_t tint, bool light);
+    struct Work;
+    bool late() const { return makeBudget > 0 && spent_ > makeBudget; }
     void flush();
     void forget();
 
     Gpu& gpu_;
     bool soft_ = false;         // drawing off screen, with the processor
     size_t bytes_ = 0;
+    double spent_ = 0;          // seconds of this frame
     std::unordered_map<std::string, Texture> textures_;
     std::unordered_map<std::string, Placed> placed_;
     std::unordered_map<std::string, unsigned> seen_;        // look of a widget and the frame that showed it last

@@ -265,6 +265,7 @@ static void run(vita2d_pgf* font, VitaGpu& gpu) {
     app.canvas.imageBudget = 160u << 20;
     app.canvas.sheetBudget = 8u << 20;       // only for the portrait that goes to the console
     static_cast<GpuCanvas&>(app.canvas).textureBudget = gpu.size() - (4u << 20);
+    static_cast<GpuCanvas&>(app.canvas).makeBudget = 0.02;      // a new screen fills up over a few frames, and nothing stops
     if (!app.assets.present()) {     // the port has no font of its own, so its screens would be empty
         while (true) {
             showText(font, "Brak zasobów gry / No game assets", "https://szczuru.github.io/Open-Playlink/    (O = koniec / exit)");

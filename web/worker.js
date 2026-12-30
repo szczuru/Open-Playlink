@@ -7,7 +7,7 @@ async function load(url) {
   return new Uint8Array(await answer.arrayBuffer());
 }
 
-self.onmessage = async ({ data: { app, target, file } }) => {
+self.onmessage = async ({ data: { app, target, file, extra } }) => {
   try {
     const base = `apps/${app.id}/`;
     const [{ loadPyodide }, program, ...sources] = await Promise.all([
@@ -20,10 +20,10 @@ self.onmessage = async ({ data: { app, target, file } }) => {
     python.FS.mkdir('/tool');
     app.files.forEach((name, i) => python.FS.writeFile(`/tool/${name}`, sources[i]));
     python.FS.mkdir('/apk');        // read from the disk as needed, not copied into memory
-    python.FS.mount(python.FS.filesystems.WORKERFS, { blobs: [{ name: 'app.apk', data: file }] }, '/apk');
+    python.FS.mount(python.FS.filesystems.WORKERFS, { blobs: [{ name: 'app.apk', data: file }, ...(extra ? [{ name: 'extra.obb', data: extra }] : [])] }, '/apk');
 
     self.postMessage({ kind: 'checking' });
-    const globals = python.toPy({ module: app.module, target });
+    const globals = python.toPy({ module: app.module, target, more: extra ? { extra_path: '/apk/extra.obb' } : {} });
     globals.set('program', python.toPy(program));
     globals.set('progress', (count) => self.postMessage({ kind: 'working', count }));
     const error = python.runPython(`
@@ -33,7 +33,7 @@ error = None
 try:
     tool = importlib.import_module(module)
     with open("/result", "wb") as f:
-        f.write(tool.build("/apk/app.apk", target, bytes(program), progress))
+        f.write(tool.build("/apk/app.apk", target, bytes(program), progress, **more))
 except zipfile.BadZipFile:
     error = "To nie jest plik APK. / This is not an APK file."
 except Exception as e:

@@ -38,4 +38,5 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD) $(TARGET).nro
 
+$(OBJECTS:.o=.d): ;
 -include $(OBJECTS:.o=.d)

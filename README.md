@@ -15,6 +15,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | w planach |
 | [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
 | [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
+| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
 
 ## Bez plików z gier
 

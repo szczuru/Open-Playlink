@@ -34,6 +34,7 @@ jobs:
           for program in screens screens_decades; do
             /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
             /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
+            /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu-slow
           done
       - name: Icon tool
         run: |
@@ -44,7 +45,14 @@ jobs:
         run: |
           kip=apps/knowledge-is-power/port/core
           g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address apps/hidden-agenda/port/tests/play.cpp apps/hidden-agenda/port/core/*.cpp \
-            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -o /tmp/play
+            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -pthread -o /tmp/play
+          /tmp/play
+      - name: Ticket to Ride with a made-up PS4
+        working-directory: .
+        run: |
+          kip=apps/knowledge-is-power/port/core
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address -DTTR_OWN_TCP apps/ticket-to-ride/port/tests/play.cpp apps/ticket-to-ride/port/core/*.cpp \
+            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -pthread -o /tmp/play
           /tmp/play
 
   switch:
@@ -55,6 +63,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/switch -j4
+      - run: make -C apps/ticket-to-ride/port/platform/switch -j4
       - uses: actions/upload-artifact@v4
         with:
           name: switch
@@ -69,6 +78,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/vita -j4
+      - run: make -C apps/ticket-to-ride/port/platform/vita -j4
       - uses: actions/upload-artifact@v4
         with:
           name: vita
@@ -82,6 +92,7 @@ jobs:
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4 EDITION=decades
       - run: make -C apps/hidden-agenda/port/platform/ios -j4
+      - run: make -C apps/ticket-to-ride/port/platform/ios -j4
       - uses: actions/upload-artifact@v4
         with:
           name: ios

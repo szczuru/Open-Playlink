@@ -3,7 +3,7 @@ const TEXT = {
     other: 'English', title: 'Zrób port z własnego pliku APK',
     lead: 'Wybierz aplikację PlayLink i wskaż jej oryginalny plik APK. Strona złoży z niego paczkę na Twoją konsolę. Plik zostaje na Twoim komputerze: wszystko dzieje się w tej karcie przeglądarki.',
     app: 'Aplikacja', target: 'Urządzenie', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'pierwsza wersja, niesprawdzona',
-    drop: 'Wybierz plik APK albo upuść go tutaj', expected: (a) => `Oryginalny, niezmieniony APK „${a.localName}”, wersja ${a.apkVersion}`,
+    drop: 'Wybierz plik APK albo upuść go tutaj', extraFile: 'Twój plik OBB', dropExtra: 'Wybierz plik OBB albo upuść go tutaj', expectedExtra: (name) => `Dane gry z tej samej instalacji: ${name}`, expected: (a) => `Oryginalny, niezmieniony APK „${a.localName}”, wersja ${a.apkVersion}`,
     legal: 'Projekt nieoficjalny, niezwiązany z Sony Interactive Entertainment. Strona nie zawiera grafik, dźwięków ani tekstów z gier. Użyj pliku, do którego masz prawo, i nie udostępniaj gotowej paczki.',
     version: 'Wersja', loading: 'Pobieram narzędzie…', loadingNote: 'Za pierwszym razem to kilkanaście MB.',
     checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => `Plik ${a} z ${b}`,
@@ -16,7 +16,7 @@ const TEXT = {
     other: 'Polski', title: 'Build a port from your own APK',
     lead: 'Pick a PlayLink app and choose its original APK file. This page turns it into a package for your console. The file stays on your computer: everything happens in this browser tab.',
     app: 'App', target: 'Device', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'first version, untested',
-    drop: 'Choose an APK file or drop it here', expected: (a) => `The original, unmodified “${a.name}” APK, version ${a.apkVersion}`,
+    drop: 'Choose an APK file or drop it here', extraFile: 'Your OBB file', dropExtra: 'Choose an OBB file or drop it here', expectedExtra: (name) => `Game data from the same installation: ${name}`, expected: (a) => `The original, unmodified “${a.name}” APK, version ${a.apkVersion}`,
     legal: 'Unofficial project, not affiliated with Sony Interactive Entertainment. This page contains no artwork, sound or text from the games. Use a file you have the right to use, and do not share the finished package.',
     version: 'Version', loading: 'Downloading the tool…', loadingNote: 'The first time this is a dozen or so MB.',
     checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => `File ${a} of ${b}`,
@@ -30,9 +30,10 @@ const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iOS', new3ds
 
 const $ = (id) => document.getElementById(id);
 let language = navigator.language.startsWith('pl') ? 'pl' : 'en';
-let site, file, worker, link;
+let site, file, extra, worker, link;
 let state = null;       // what the status area shows: {kind, ...}
 
+const size = (f) => `${f.name} (${Math.round(f.size / 1e6)} MB)`;
 const app = () => site.apps.find((a) => a.id === new FormData($('form')).get('app')) ?? site.apps[0];
 const target = () => new FormData($('form')).get('target');
 
@@ -50,7 +51,8 @@ function draw() {
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
   $('language').textContent = t.other;
   $('language').lang = language === 'pl' ? 'en' : 'pl';
-  $('chosen').textContent = file ? `${file.name} (${Math.round(file.size / 1e6)} MB)` : t.drop;
+  $('chosen').textContent = file ? size(file) : t.drop;
+  $('chosen-extra').textContent = extra ? size(extra) : t.dropExtra;
   if (site) {
     const chosen = app(), device = target();
     $('version').textContent = chosen.version;
@@ -60,8 +62,10 @@ function draw() {
     $('targets').replaceChildren(...Object.keys(chosen.targets).map((k) =>
       choice('target', k, DEVICES[k], usable.includes(k) ? t[chosen.targets[k].status] : t.soon, { checked: k === current, disabled: !usable.includes(k) })));
     $('expected').textContent = t.expected(chosen);
+    $('extra-field').hidden = !chosen.extra;           // some games keep their data in a second file
+    if (chosen.extra) $('expected-extra').textContent = t.expectedExtra(chosen.extra.name);
   }
-  $('go').disabled = !site || !file || Boolean(worker);
+  $('go').disabled = !site || !file || Boolean(app().extra && !extra) || Boolean(worker);
   $('status').hidden = !state;
   if (!state) return;
   const { kind } = state;
@@ -89,23 +93,23 @@ function finish(next) {
 
 function choose(picked) {
   if (!picked || worker) return;
-  file = picked;
+  if (/\.obb$/i.test(picked.name)) extra = picked; else file = picked;
   show(null);
 }
 
 $('language').addEventListener('click', () => { language = language === 'pl' ? 'en' : 'pl'; draw(); });
-$('apk').addEventListener('change', (e) => choose(e.target.files[0]));
+for (const id of ['apk', 'extra']) $(id).addEventListener('change', (e) => choose(e.target.files[0]));
 $('form').addEventListener('change', (e) => { if (e.target.type === 'radio') draw(); });
 for (const type of ['dragover', 'dragleave', 'drop']) {
   document.addEventListener(type, (e) => {
     e.preventDefault();         // a file dropped beside the field must not replace the page
-    $('drop').classList.toggle('over', type === 'dragover');
-    if (type === 'drop') choose(e.dataTransfer.files[0]);
+    for (const id of ['drop', 'drop-extra']) $(id).classList.toggle('over', type === 'dragover');
+    if (type === 'drop') for (const f of e.dataTransfer.files) choose(f);
   });
 }
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (worker || !file) return;
+  if (worker || !file || (app().extra && !extra)) return;
   const chosen = app(), device = target(), { output } = chosen.targets[device];
   if (link) URL.revokeObjectURL(link);
   link = null;
@@ -118,7 +122,7 @@ $('form').addEventListener('submit', (e) => {
     } else if (data.kind === 'failed') finish(data);
     else show({ ...data, steps: chosen.targets[device].steps ?? chosen.steps });
   };
-  worker.postMessage({ app: chosen, target: device, file });
+  worker.postMessage({ app: chosen, target: device, file, extra: chosen.extra ? extra : undefined });
   show({ kind: 'loading' });
 });
 

@@ -1,6 +1,7 @@
 # Pliki należące do właścicieli gier: nigdy do repozytorium
 *.apk
 *.xapk
+*.obb
 input/
 extracted/
 tmp_*/

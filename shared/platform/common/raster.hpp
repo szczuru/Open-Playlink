@@ -23,6 +23,7 @@ public:
     // Draws what was collected since the last call onto black. False: nothing has changed, `out` was left alone.
     bool finish(uint32_t* out, int width, int height, int stride);
     void again() { before_ = 0; }           // the next picture is drawn even when it is the same
+    void drop() { corners_.clear(); calls_.clear(); hash_ = 1; }            // for tests: does not draw it
 
     size_t bytes = 0;                       // of all pictures
 private:

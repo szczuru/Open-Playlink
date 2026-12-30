@@ -43,7 +43,11 @@ int main(int argc, char** argv) {
     std::vector<uint32_t> px(W * H);
     SoftGpu gpu(px, W, H);
     std::unique_ptr<SoftCanvas> made;
-    if (chip) made = std::make_unique<GpuCanvas>(assets, W, H, gpu);
+    if (chip) {
+        auto c = std::make_unique<GpuCanvas>(assets, W, H, gpu);
+        if (strstr(argv[5], "slow")) c->makeBudget = 0.001;         // e.g. vita-gpu-slow: hardly any time for new pictures in a frame
+        made = std::move(c);
+    }
     else made = std::make_unique<SoftCanvas>(assets, W, H);
     SoftCanvas& canvas = *made;
     if (vita) { canvas.imageBudget = 160u << 20; canvas.sheetBudget = 24u << 20; }

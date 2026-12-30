@@ -50,4 +50,5 @@ $(BUILD):
 clean:
 	rm -rf $(BUILD) $(TARGET).vpk
 
+$(OBJECTS:.o=.d): ;
 -include $(OBJECTS:.o=.d)

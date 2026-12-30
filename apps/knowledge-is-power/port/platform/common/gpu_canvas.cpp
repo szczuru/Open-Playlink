@@ -1,5 +1,6 @@
 #include "gpu_canvas.hpp"
 
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -102,6 +103,7 @@ void GpuCanvas::forget() {
 }
 
 void GpuCanvas::trim() {
+    spent_ = 0;
     SoftCanvas::trim();
     if (frame_ % 128) return;
     for (auto i = seen_.begin(); i != seen_.end();) i = frame_ - i->second > 60 ? seen_.erase(i) : std::next(i);
@@ -545,15 +547,22 @@ void GpuCanvas::polish(Texture& t, std::vector<uint32_t>& px) const {
 }
 
 // Such a part for the chip. This only copies or averages: the chip does the rest. The corners can be rounded by
-// so much of the width and of the height.
-const GpuCanvas::Texture& GpuCanvas::source(const Cells& c, bool light, float roundX, float roundY) {
+// so much of the width and of the height. The rim is a line of clear texels all around.
+const GpuCanvas::Texture& GpuCanvas::source(const Cells& c, bool light, float roundX, float roundY, bool rim) {
     Key key('q');
     key << (int)c.im->id << c.step << (int)light;
     for (int i = 0; i < 4; ++i) key << c.x[i] << c.y[i];
-    key.real(roundX, 1000).real(roundY, 1000);
+    key.real(roundX, 1000).real(roundY, 1000) << (int)rim;
     Texture* old = find(key.s);
     if (old && old->version == c.im->version) return *old;
     Pixels p = shrunk(c);
+    if (rim) {
+        Pixels wide;
+        wide.w = p.w + 2; wide.h = p.h + 2;
+        wide.px.resize((size_t)wide.w * wide.h);
+        for (int j = 0; j < p.h; ++j) memcpy(&wide.px[(size_t)(j + 1) * wide.w + 1], &p.px[(size_t)j * p.w], (size_t)p.w * 4);
+        p = std::move(wide);
+    }
     Texture t;
     t.version = c.im->version;
     t.w = p.w; t.h = p.h;
@@ -655,6 +664,15 @@ GpuCanvas::Pixels GpuCanvas::scaled(const Cells& c, int width, int height, int f
     return out;
 }
 
+// Counts the time that a frame spends on making pictures.
+struct GpuCanvas::Work {
+    explicit Work(double& to) : to_(to) {}
+    ~Work() { to_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - from_).count(); }
+private:
+    double& to_;
+    std::chrono::steady_clock::time_point from_ = std::chrono::steady_clock::now();
+};
+
 // Glitter keeps the size of its grain, whatever it covers, so it needs a picture as large as on the screen.
 const GpuCanvas::Texture& GpuCanvas::grained(const std::string& key, const Cells& c, const Widget& w, float sx, float sy) {
     if (Texture* t = find(key)) return *t;
@@ -729,7 +747,8 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
     if (w.kind == Widget::Texture && w.material.kind == Material::Circle) return circle(w, m, tint);
     const bool glitter = w.material.kind == Material::Glitter || (w.kind == Widget::Sprite && w.picture.compare(0, 14, "GUIKipGlitter:") == 0);
     const bool ring = w.type == Widget::Ring && w.kind == Widget::Sprite && !w.flip, rounded = w.type == Widget::Rounded && w.kind == Widget::Texture;
-    if ((w.type != Widget::Simple && w.type != Widget::Sliced && w.type != Widget::Mesh && !ring && !rounded)
+    const bool tiled = w.type == Widget::Tiled && w.kind == Widget::Sprite && !w.flip && !glitter, full = w.type == Widget::Filled && w.fill >= 1;
+    if ((w.type != Widget::Simple && w.type != Widget::Sliced && w.type != Widget::Mesh && !ring && !rounded && !tiled && !full)
         || (w.material.kind != Material::Plain && !glitter) || !w.mask.empty() || w.grey || (glitter && (w.light || ring || rounded))) return false;
     const float kx = std::hypot(m.a, m.b) * scale_, ky = std::hypot(m.c, m.d) * scale_;
     if (kx <= 1e-5f || ky <= 1e-5f) return true;
@@ -750,11 +769,13 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
             const float fx = std::min(1.f, w.w / std::max(1, s->bl + s->br)), fy = std::min(1.f, w.h / std::max(1, s->bt + s->bb));
             c.px[1] = s->bl * fx / w.w; c.px[2] = 1 - s->br * fx / w.w; c.py[1] = s->bt * fy / w.h; c.py[2] = 1 - s->bb * fy / w.h;
             shrink = 1 / std::max(kx * fx, ky * fy);
+        } else if (tiled) {
+            shrink = 1 / std::max(kx, ky);
         } else {
-            const float full = (float)(s->w + s->pl + s->pr), high = (float)(s->h + s->pt + s->pb);
-            c.px[0] = c.px[1] = s->pl / full; c.px[2] = c.px[3] = (s->pl + s->w) / full;
+            const float wide = (float)(s->w + s->pl + s->pr), high = (float)(s->h + s->pt + s->pb);
+            c.px[0] = c.px[1] = s->pl / wide; c.px[2] = c.px[3] = (s->pl + s->w) / wide;
             c.py[0] = c.py[1] = s->pt / high; c.py[2] = c.py[3] = (s->pt + s->h) / high;
-            shrink = std::min(full / (w.w * kx), high / (w.h * ky));
+            shrink = std::min(wide / (w.w * kx), high / (w.h * ky));
         }
     } else {
         if (w.picture.empty()) return false;
@@ -791,10 +812,28 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
         Key key('g');
         key << w.picture << w.type << w.pivot << w.flip;
         key.real(w.w, 10).real(w.h, 10).real(sx, 1e4f).real(sy, 1e4f);
+        if (late() && !find(key.s)) return true;
+        Work work(spent_);
         t = &grained(key.s, c, w, sx, sy);
     } else t = &source(c, w.light && !w.adds, rounded ? std::min(0.5f, w.radius / w.w) : 0, rounded ? std::min(0.5f, w.radius / w.h) : 0);
     if (!t->id) return true;
-    if (turned && t->sharp && !t->flat) return false;       // needs smooth edges, which the chip does not make
+    if (turned && t->sharp && !t->flat) {       // needs smooth edges, which the chip only makes with a clear rim around the picture
+        if (ring || rounded || tiled || glitter) return false;
+        t = &source(c, w.light && !w.adds, 0, 0, true);
+        if (!t->id) return true;
+        for (int i = 0; i < 3; ++i) for (int k = 0; k < 2; ++k) { ++c.us[i][k]; ++c.vs[i][k]; }
+        auto widen = [](float on[4], float uv[3][2]) {          // half a texel over each end
+            int a = 0, b = 2;
+            while (a < 2 && on[a + 1] - on[a] <= 1e-6f) ++a;
+            while (b > 0 && on[b + 1] - on[b] <= 1e-6f) --b;
+            const float first = (on[a + 1] - on[a]) / std::max(1.f, uv[a][1] - uv[a][0]) / 2, last = (on[b + 1] - on[b]) / std::max(1.f, uv[b][1] - uv[b][0]) / 2;
+            for (int i = 0; i <= a; ++i) on[i] -= first;
+            for (int i = b + 1; i < 4; ++i) on[i] += last;
+            uv[a][0] -= 0.5f; uv[b][1] += 0.5f;
+        };
+        widen(c.px, c.us);
+        widen(c.py, c.vs);
+    }
 
     // What stands still sits on whole pixels like its neighbours; what moves goes smoothly.
     Key place('@');
@@ -809,7 +848,7 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
     };
     const uint32_t shade = rgba(tint);
 
-    if (turned && t->sharp) {           // one plain colour: a rim of one pixel fades out
+    if (turned && t->flat) {            // one plain colour: a rim of one pixel fades out
         static const std::string soft = "soft";
         const Texture* d = find(soft);
         if (!d) {
@@ -832,6 +871,16 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
     if (glitter) {
         const Vertex v[4] = {corner(0, 0, 0, 0), corner(1, 0, 1, 0), corner(1, 1, 1, 1), corner(0, 1, 0, 1)};
         polygon(t->id, v, 4, shade, false);
+        return true;
+    }
+    if (tiled) {                // from the top left; the last ones are cut
+        const float tw = (float)(c.x[3] - c.x[0]) / w.w, th = (float)(c.y[3] - c.y[0]) / w.h;
+        for (int j = 0; j * th < 1; ++j)
+            for (int i = 0; i * tw < 1; ++i) {
+                const float x0 = i * tw, y0 = j * th, x1 = std::min(1.f, x0 + tw), y1 = std::min(1.f, y0 + th), u = (x1 - x0) / tw, v = (y1 - y0) / th;
+                const Vertex q[4] = {corner(x0, y0, 0, 0), corner(x1, y0, u, 0), corner(x1, y1, u, v), corner(x0, y1, 0, v)};
+                polygon(t->id, q, 4, shade, w.light);
+            }
         return true;
     }
     if (ring) {
@@ -895,7 +944,7 @@ void GpuCanvas::widget(const Widget& w, const Affine& m, Colour tint) {
     if (kx <= 1e-5f || ky <= 1e-5f) return;
     const float offX = std::round(m.tx * scale_), offY = std::round(m.ty * scale_);
     auto seen = seen_.find(look.s);
-    const bool fresh = seen == seen_.end() || frame_ - seen->second > 30;
+    const bool known = seen != seen_.end(), fresh = seen == seen_.end() || frame_ - seen->second > 30;
     if (seen == seen_.end()) seen_.emplace(look.s, frame_); else seen->second = frame_;
 
     if (!filling) {
@@ -914,7 +963,13 @@ void GpuCanvas::widget(const Widget& w, const Affine& m, Colour tint) {
                 s.last = frame_;
                 if ((make = s.frames >= 8)) still_.erase(exact.s);
             }
+            if (make && late()) {               // the next frame makes it, as if it were new there
+                if (fresh) { if (known) seen_[look.s] = frame_ - 1000; else seen_.erase(look.s); return; }
+                still_[exact.s] = {8, frame_};
+                make = false;
+            }
             if (make) {
+                Work work(spent_);
                 Stamp s;
                 prepare(w, m, ink, s);
                 t = &keep(exact.s, trimmed(s, false));
@@ -934,6 +989,8 @@ void GpuCanvas::widget(const Widget& w, const Affine& m, Colour tint) {
     moving.real(sx, 1e4f).real(sy, 1e4f);
     const Texture* t = find(moving.s);
     if (!t) {
+        if (late()) return;
+        Work work(spent_);
         Widget whole = w;
         whole.fill = 1;
         Stamp s;
