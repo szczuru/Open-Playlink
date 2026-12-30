@@ -53,7 +53,7 @@ jobs:
           kip=apps/knowledge-is-power/port/core
           g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address -DTTR_OWN_TCP apps/ticket-to-ride/port/tests/play.cpp apps/ticket-to-ride/port/core/*.cpp \
             shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -pthread -o /tmp/play
-          /tmp/play
+          for game in 1 2 3 4 5 6; do /tmp/play $game; done
 
   switch:
     runs-on: ubuntu-latest
