@@ -39,6 +39,11 @@ Repozytorium zawiera tylko własny kod. Grafiki, dźwięki, czcionki, teksty, uk
 
 Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu „Wiedza to Potęga” (`make EDITION=decades`), więc ich `app.json` wskazuje na jego katalogi.
 
+## Gałęzie
+
+- `main`: wydane porty, na wszystkie platformy. Z niej powstaje strona.
+- `dev`: to samo i porty, które czekają na wydanie. Jest tylko budowana i sprawdzana.
+
 ## Wersje
 
 Wersję aplikacji zapisuje pole `version` w jej `app.json`, np. `1.0`. Stamtąd biorą ją programy na wszystkie konsole i strona, więc przy nowym wydaniu wystarczy zmienić ją w tym miejscu. PS Vita przyjmuje tylko zapis `NN.NN`, więc w jej systemie 1.0 to `01.00`.

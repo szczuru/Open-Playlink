@@ -2,7 +2,7 @@ name: Build and publish
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]       # main is published on the page; dev is only built
   pull_request:
   workflow_dispatch:
 
