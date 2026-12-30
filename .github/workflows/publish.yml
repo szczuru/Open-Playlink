@@ -1,0 +1,52 @@
+# Puts the page together and publishes it: `main` at its address, `dev` in /dev/ below it. Called by site.yml.
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: of the artifact with the page; one run publishes twice when it has built programs for iOS
+        type: string
+        required: true
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LIVE: https://szczuru.github.io/Open-Playlink
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: switch
+          path: apps
+      - uses: actions/download-artifact@v4
+        with:
+          name: vita
+          path: apps
+      - uses: actions/download-artifact@v4
+        with:
+          name: deck
+          path: apps
+      - run: python3 .github/ios_programs.py fetch
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          python3 web/build_site.py _site
+          python3 web/build_site.py --copy "$LIVE/dev" --optional _site/dev
+      - if: github.ref != 'refs/heads/main'
+        run: |
+          python3 web/build_site.py --copy "$LIVE" _site
+          python3 web/build_site.py _site/dev --branch dev
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ inputs.name }}
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ inputs.name }}

@@ -5,54 +5,82 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Open-Playlink</title>
 <meta name="description" content="Przygotuj port kontrolera PlayLink z własnego pliku APK. Wszystko dzieje się w przeglądarce.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d2a44'/%3E%3Ccircle cx='11' cy='16' r='5' fill='%23ffb224'/%3E%3Cpath d='M18 16h9' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#16203a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316203a'/%3E%3Ccircle cx='11' cy='16' r='5' fill='%23ffb224'/%3E%3Cpath d='M18 16h9' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="main.js"></script>
 </head>
 <body>
-<header>
-  <strong class="brand">Open-Playlink</strong>
-  <nav>
-    <button type="button" id="language"></button>
-    <a href="https://github.com/szczuru/Open-Playlink">GitHub</a>
-  </nav>
-</header>
+<p id="trial" hidden><span data-t="trial"></span> <span id="build"></span> <a href="../" data-t="released"></a></p>
+<div class="top">
+  <header>
+    <strong class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="9" cy="16" r="6"/><path d="M19 16h10"/></svg>Open-Playlink</strong>
+    <nav>
+      <button type="button" id="language"></button>
+      <a href="https://github.com/szczuru/Open-Playlink">GitHub</a>
+    </nav>
+  </header>
+  <div class="hero">
+    <div>
+      <h1 data-t="title"></h1>
+      <p class="lead" data-t="lead"></p>
+    </div>
+    <svg class="scene" viewBox="0 0 420 250" aria-hidden="true">
+      <g class="tv"><rect x="210" y="24" width="196" height="122" rx="10"/><rect class="screen" x="220" y="34" width="176" height="102" rx="4"/><path d="M280 146v18M336 146v18M262 166h92"/></g>
+      <g class="show"><circle cx="262" cy="74" r="15"/><circle cx="308" cy="74" r="15"/><circle cx="354" cy="74" r="15"/><path d="M248 112h28M294 112h28M340 112h28"/></g>
+      <g class="waves"><path d="M150 128a34 34 0 0 1 14-30"/><path d="M166 140a56 56 0 0 1 20-52"/></g>
+      <g class="pad"><rect x="14" y="150" width="172" height="82" rx="20"/><rect class="screen" x="48" y="160" width="104" height="62" rx="5"/><circle cx="31" cy="180" r="7"/><circle cx="169" cy="204" r="7"/><path d="M31 200v14M24 207h14M169 174v.1M162 181v.1M176 181v.1M169 188v.1"/></g>
+      <path class="tap" d="M62 176h34M62 190h34M62 204h34M108 176h30M108 190h30M108 204h30"/>
+    </svg>
+  </div>
+</div>
 <main>
-  <h1 data-t="title"></h1>
-  <p class="lead" data-t="lead"></p>
   <form id="form">
     <fieldset>
       <legend data-t="app"></legend>
-      <div id="apps" class="choices"></div>
+      <div id="apps"></div>
     </fieldset>
     <fieldset>
       <legend data-t="target"></legend>
-      <div id="targets" class="choices"></div>
+      <div id="targets"></div>
     </fieldset>
     <fieldset>
-      <legend data-t="file"></legend>
-      <label id="drop">
-        <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive">
-        <span id="chosen"></span>
-        <small id="expected"></small>
-      </label>
+      <legend id="files" data-t="file"></legend>
+      <div class="drops">
+        <label id="drop" class="drop">
+          <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive">
+          <b class="kind">APK</b>
+          <span><span id="chosen"></span><small id="expected"></small></span>
+        </label>
+        <label id="extra-field" class="drop" hidden>
+          <input type="file" id="extra" accept=".obb">
+          <b class="kind">OBB</b>
+          <span><span id="chosen-extra"></span><small id="expected-extra"></small></span>
+        </label>
+      </div>
+      <p class="private" data-t="private"></p>
     </fieldset>
-    <fieldset id="extra-field" hidden>
-      <legend data-t="extraFile"></legend>
-      <label id="drop-extra">
-        <input type="file" id="extra" accept=".obb">
-        <span id="chosen-extra"></span>
-        <small id="expected-extra"></small>
-      </label>
-    </fieldset>
-    <button type="submit" id="go" data-t="go" disabled></button>
   </form>
-  <section id="status" aria-live="polite" hidden>
-    <p id="message"></p>
-    <progress id="progress" max="1"></progress>
-    <p id="detail"></p>
-    <a id="download" class="button" hidden></a>
-    <ol id="install" hidden></ol>
+  <aside id="ticket">
+    <div class="stub">
+      <span id="art"></span>
+      <p><strong id="ticket-app"></strong><span id="ticket-target"></span></p>
+    </div>
+    <div class="body">
+      <button type="submit" form="form" id="go" class="button" disabled></button>
+      <p id="missing"></p>
+      <section id="status" aria-live="polite" hidden>
+        <p id="message"></p>
+        <progress id="progress" max="1"></progress>
+        <p id="detail"></p>
+        <a id="download" class="button" hidden></a>
+      </section>
+    </div>
+  </aside>
+  <section id="install" hidden>
+    <h2 id="how"></h2>
+    <p id="needs"></p>
+    <ol id="steps"></ol>
   </section>
 </main>
 <footer>

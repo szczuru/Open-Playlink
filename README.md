@@ -42,8 +42,10 @@ Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu �
 
 ## Gałęzie
 
-- `main`: wydane porty, na wszystkie platformy. Z niej powstaje strona.
-- `dev`: to samo i porty, które czekają na wydanie. Jest tylko budowana i sprawdzana.
+- `main`: wydane porty, na wszystkie platformy. Z niej powstaje [strona](https://szczuru.github.io/Open-Playlink/).
+- `dev`: to samo i porty, które czekają na wydanie. Ma własną [stronę testową](https://szczuru.github.io/Open-Playlink/dev/).
+
+Publikacja jednej z nich przepisuje drugą bez zmian z działającej strony.
 
 Program na iOS wymaga Maca, a GitHubowi często ich brakuje. Dlatego jest budowany tylko po zmianie swojego kodu, a programy wydanych portów (bez plików z gier) czekają w wydaniu `ios-programs`. Gdy nowego nie uda się zbudować, strona używa ostatniego wydanego. Nową aplikację dopisz do `.github/ios_programs.py`.
 

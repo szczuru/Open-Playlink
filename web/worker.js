@@ -7,13 +7,13 @@ async function load(url) {
   return new Uint8Array(await answer.arrayBuffer());
 }
 
-self.onmessage = async ({ data: { app, target, file, extra } }) => {
+self.onmessage = async ({ data: { app, target, file, extra, stamp } }) => {
   try {
     const base = `apps/${app.id}/`;
     const [{ loadPyodide }, program, ...sources] = await Promise.all([
       import(`${PYODIDE}pyodide.mjs`),
-      load(base + app.targets[target].runtime),
-      ...app.files.map((name) => load(`${base}tool/${name}`)),
+      load(`${base}${app.targets[target].runtime}?v=${stamp}`),
+      ...app.files.map((name) => load(`${base}tool/${name}?v=${stamp}`)),
     ]);
     const python = await loadPyodide({ indexURL: PYODIDE });
     await python.loadPackage(['numpy', 'pillow']);

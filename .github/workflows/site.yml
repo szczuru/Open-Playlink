@@ -2,7 +2,7 @@ name: Build and publish
 
 on:
   push:
-    branches: [main, dev]       # main is published on the page; dev is only built
+    branches: [main, dev]       # main is the page, dev its /dev/ part
   pull_request:
   workflow_dispatch:
 
@@ -149,6 +149,8 @@ jobs:
       matrix:
         program: ${{ fromJSON(needs.ios-plan.outputs.build) }}
     name: ios (${{ matrix.program.name }})
+    outputs:
+      built: ${{ steps.built.outputs.built }}
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -159,6 +161,8 @@ jobs:
           name: ios-${{ matrix.program.name }}-${{ matrix.program.code }}
           path: ${{ matrix.program.folder }}/${{ matrix.program.name }}.ipa
           if-no-files-found: error
+      - id: built
+        run: echo built=yes >> "$GITHUB_OUTPUT"
 
   # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.
   ios-simulator:
@@ -191,52 +195,36 @@ jobs:
             screen.png
             log.txt
 
-  site:
-    needs: [test, switch, vita, deck, ios-plan, ios]
-    # Without a new program for iOS the page gets the last released one.
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.switch.result == 'success' && needs.vita.result == 'success' && needs.deck.result == 'success' && needs.ios-plan.result == 'success' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: switch
-          path: apps
-      - uses: actions/download-artifact@v4
-        with:
-          name: vita
-          path: apps
-      - uses: actions/download-artifact@v4
-        with:
-          name: deck
-          path: apps
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/ios_programs.py fetch
-      - run: python3 web/build_site.py _site
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
-  deploy:
-    needs: site
-    if: ${{ !cancelled() && needs.site.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+  # At once, with the programs for iOS that there are already...
+  publish:
+    needs: [test, switch, vita, deck, ios-plan]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     permissions:
+      contents: read
+      actions: read
       pages: write
       id-token: write
-    concurrency: pages
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+    uses: ./.github/workflows/publish.yml
+    with:
+      name: page
+
+  # ...and again when a Mac has built new ones.
+  publish-ios:
+    needs: [publish, ios]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && contains(needs.ios.outputs.built, 'yes') }}
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      name: page-ios
 
   # Keeps the programs for iOS of the released ports, so that they need not be built again.
   release-ios:
-    needs: site
-    if: ${{ !cancelled() && needs.site.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    needs: [publish, ios]
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

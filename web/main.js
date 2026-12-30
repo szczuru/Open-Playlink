@@ -1,34 +1,72 @@
 const TEXT = {
   pl: {
-    other: 'English', title: 'Zrób port z własnego pliku APK',
-    lead: 'Wybierz aplikację PlayLink i wskaż jej oryginalny plik APK. Strona złoży z niego paczkę na Twoją konsolę. Plik zostaje na Twoim komputerze: wszystko dzieje się w tej karcie przeglądarki.',
-    app: 'Aplikacja', target: 'Urządzenie', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'pierwsza wersja, niesprawdzona',
+    other: 'English', title: 'Przenieś kontroler PlayLink na swój sprzęt',
+    lead: 'Zagraj na PS4 ze Switchem, Vitą, iPhone’em albo Steam Deckiem zamiast telefonu z Androidem. Wskaż oryginalny plik APK gry, a strona złoży z niego gotową paczkę.',
+    private: 'Pliki zostają na Twoim komputerze. Wszystko dzieje się w tej karcie przeglądarki.', again: 'Przygotuj jeszcze raz',
+    trial: 'Wersja testowa z gałęzi dev. Porty mogą tu nie działać.', below: 'Sposób instalacji znajdziesz na tej stronie.', released: 'Przejdź do wersji wydanej', needApk: 'Brakuje jeszcze pliku APK.', needExtra: 'Brakuje jeszcze pliku OBB.', files: 'Twoje pliki',
+    app: 'Wybierz grę', target: 'Na czym chcesz grać?', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'niesprawdzone',
     drop: 'Wybierz plik APK albo upuść go tutaj', extraFile: 'Twój plik OBB', dropExtra: 'Wybierz plik OBB albo upuść go tutaj', expectedExtra: (name) => `Dane gry z tej samej instalacji: ${name}`, expected: (a) => `Oryginalny, niezmieniony APK „${a.localName}”, wersja ${a.apkVersion}`,
     legal: 'Projekt nieoficjalny, niezwiązany z Sony Interactive Entertainment. Strona nie zawiera grafik, dźwięków ani tekstów z gier. Użyj pliku, do którego masz prawo, i nie udostępniaj gotowej paczki.',
     version: 'Wersja', loading: 'Pobieram narzędzie…', loadingNote: 'Za pierwszym razem to kilkanaście MB.',
     checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => `Plik ${a} z ${b}`,
     done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (type, mb) => `Pobierz ${type} (${mb} MB)`,
-    install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „$NAME” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
-      vita: ['Skopiuj plik VPK na konsolę z HENkaku lub h-encore i zainstaluj go w VitaShell.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
-      ios: ['Zainstaluj plik IPA programem do sideloadu, np. Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID. Potrzebny jest iOS lub iPadOS 14 albo nowszy.', 'Z darmowym Apple ID aplikację trzeba odnawiać co 7 dni. Na iOS 16 i nowszym włącz też Tryb dewelopera: Ustawienia → Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie połączy się z PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.'],
-      deck: ['W trybie pulpitu rozpakuj ZIP, np. do katalogu domowego.', 'Kliknij program w rozpakowanym folderze prawym przyciskiem i wybierz „Add to Steam” („Dodaj do Steam”). Gdyby się nie uruchamiał, zaznacz w jego właściwościach, że jest wykonywalny.', 'Wróć do trybu gry i uruchom go z biblioteki, z działu „Spoza Steam”.', 'Połącz Steam Decka i PS4 z tą samą siecią i uruchom grę na PS4.'] },
+    how: (device) => `Jak zainstalować na ${device}`,
+    needs: {
+      switch: 'Potrzebujesz konsoli z Homebrew (np. Atmosphère) i czytnika kart albo innego sposobu na skopiowanie plików.',
+      vita: 'Potrzebujesz konsoli z HENkaku albo h-encore i programu VitaShell.',
+      ios: 'Potrzebujesz iPhone’a lub iPada z systemem 14 albo nowszym, komputera i Apple ID. Jailbreak nie jest potrzebny.',
+      deck: 'Nie potrzebujesz niczego dodatkowego, wystarczy sam Steam Deck.',
+    },
+    install: {
+      switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Otwórz Homebrew Menu, najlepiej przytrzymując R przy uruchamianiu dowolnej gry. Z albumu też działa, ale jest wtedy mniej pamięci.', 'Uruchom „$NAME”.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      vita: ['W VitaShell naciśnij SELECT i skopiuj plik VPK na konsolę przez USB albo FTP.', 'Wybierz ten plik w VitaShell i potwierdź instalację. Potem można go usunąć.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      ios: ['Zainstaluj plik IPA programem Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID.', 'W Ustawieniach → Ogólne → VPN i zarządzanie urządzeniem zaufaj swojemu Apple ID. Od iOS 16 włącz też Tryb dewelopera: Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie znajdzie PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.', 'Z darmowym Apple ID odnawiaj aplikację co 7 dni tym samym programem.'],
+      deck: ['Przejdź do trybu pulpitu i rozpakuj ZIP, np. do katalogu domowego.', 'Kliknij program w rozpakowanym folderze prawym przyciskiem i wybierz „Add to Steam” („Dodaj do Steam”). Gdyby się nie uruchamiał, zaznacz w jego właściwościach, że jest wykonywalny.', 'Wróć do trybu gry i uruchom go z biblioteki, z działu „Spoza Steam”.', 'Połącz Steam Decka i PS4 z tą samą siecią i uruchom grę na PS4.'],
+    },
   },
   en: {
-    other: 'Polski', title: 'Build a port from your own APK',
-    lead: 'Pick a PlayLink app and choose its original APK file. This page turns it into a package for your console. The file stays on your computer: everything happens in this browser tab.',
-    app: 'App', target: 'Device', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'first version, untested',
+    other: 'Polski', title: 'Take the PlayLink controller to your own device',
+    lead: 'Play on the PS4 with a Switch, a Vita, an iPhone or a Steam Deck instead of an Android phone. Choose the original APK file of the game and this page turns it into a finished package.',
+    private: 'The files stay on your computer. Everything happens in this browser tab.', again: 'Build it again',
+    trial: 'Trial version from the dev branch. Ports may not work here.', below: 'You will find how to install it on this page.', released: 'Go to the released version', needApk: 'The APK file is still missing.', needExtra: 'The OBB file is still missing.', files: 'Your files',
+    app: 'Choose a game', target: 'What do you want to play on?', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'untested',
     drop: 'Choose an APK file or drop it here', extraFile: 'Your OBB file', dropExtra: 'Choose an OBB file or drop it here', expectedExtra: (name) => `Game data from the same installation: ${name}`, expected: (a) => `The original, unmodified “${a.name}” APK, version ${a.apkVersion}`,
     legal: 'Unofficial project, not affiliated with Sony Interactive Entertainment. This page contains no artwork, sound or text from the games. Use a file you have the right to use, and do not share the finished package.',
     version: 'Version', loading: 'Downloading the tool…', loadingNote: 'The first time this is a dozen or so MB.',
     checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => `File ${a} of ${b}`,
     done: 'The package is ready', failed: 'The package could not be built', save: (type, mb) => `Download ${type} (${mb} MB)`,
-    install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “$NAME” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
-      vita: ['Copy the VPK file to a console with HENkaku or h-encore and install it in VitaShell.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
-      ios: ['Install the IPA file with a sideloading tool such as Sideloadly, AltStore or SideStore. It signs the file with your Apple ID. iOS or iPadOS 14 or newer is required.', 'With a free Apple ID the app must be refreshed every 7 days. On iOS 16 and newer also turn on Developer Mode: Settings → Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot reach the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.'],
-      deck: ['In Desktop Mode unpack the ZIP, for example to your home folder.', 'Right-click the program in the new folder and choose “Add to Steam”. If it does not start, mark it as executable in its properties.', 'Return to Gaming Mode and start it from the library, under “Non-Steam”.', 'Connect the Steam Deck and the PS4 to the same network and start the game on the PS4.'] },
+    how: (device) => `How to install it on ${device}`,
+    needs: {
+      switch: 'You need a console with homebrew (such as Atmosphère) and a card reader or another way to copy files.',
+      vita: 'You need a console with HENkaku or h-encore and VitaShell.',
+      ios: 'You need an iPhone or iPad with version 14 or newer, a computer and an Apple ID. No jailbreak is needed.',
+      deck: 'You need nothing but the Steam Deck itself.',
+    },
+    install: {
+      switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Open the Homebrew Menu, ideally by holding R while you start any game. The album works too, but leaves less memory.', 'Start “$NAME”.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+      vita: ['Press SELECT in VitaShell and copy the VPK file to the console over USB or FTP.', 'Choose the file in VitaShell and confirm the installation. After that you can delete it.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+      ios: ['Install the IPA file with Sideloadly, AltStore or SideStore. It signs the file with your Apple ID.', 'Trust your Apple ID in Settings → General → VPN & Device Management. From iOS 16 on, also turn on Developer Mode in Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot find the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.', 'With a free Apple ID, refresh the app every 7 days with the same tool.'],
+      deck: ['Switch to Desktop Mode and unpack the ZIP, for example to your home folder.', 'Right-click the program in the new folder and choose “Add to Steam”. If it does not start, mark it as executable in its properties.', 'Return to Gaming Mode and start it from the library, under “Non-Steam”.', 'Connect the Steam Deck and the PS4 to the same network and start the game on the PS4.'],
+    },
   },
 };
-const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iOS', deck: 'Steam Deck' };
+// Drawn for this page: nothing here comes from the games.
+const GAMES = {
+  'knowledge-is-power': ['#1f74c9', '<path d="M24 6a13 13 0 0 0-8 23c2 2 3 4 3 6h10c0-2 1-4 3-6A13 13 0 0 0 24 6zM20 41h8"/><path d="M20 20l4 4 4-4M24 24v10"/>'],
+  'knowledge-is-power-decades': ['#b23a7f', '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="6"/><circle class="full" cx="24" cy="24" r="1.8"/><path d="M12 24a12 12 0 0 1 12-12M36 24a12 12 0 0 1-12 12"/>'],
+  'hidden-agenda': ['#8a2f3a', '<circle cx="20" cy="20" r="13"/><path d="M30 30l12 12M20 13a7 7 0 0 0-7 7"/>'],
+  'ticket-to-ride': ['#23744d', '<path d="M8 32V14h12v18M20 20h14a6 6 0 0 1 6 6v6H8M30 20v-8h6v8M5 32h38"/><circle cx="14" cy="37" r="4"/><circle cx="25" cy="37" r="4"/><circle cx="36" cy="37" r="4"/>'],
+};
+const OTHER = ['#4a5a86', '<rect x="8" y="14" width="32" height="20" rx="8"/><path d="M16 20v8M12 24h8M31 24v.1M36 24v.1"/>'];
+const SHAPES = {
+  switch: '<rect x="4" y="10" width="64" height="28" rx="7"/><path d="M18 10v28M54 10v28M11 18v.1M11 27v5M61 30v.1M61 16v5"/>',
+  vita: '<rect x="4" y="11" width="64" height="27" rx="13"/><rect x="20" y="15" width="32" height="19" rx="2"/><path d="M12 21v7M9 24.500h6M60 21v.1M60 28v.1"/>',
+  ios: '<rect x="25" y="4" width="22" height="40" rx="5"/><path d="M33 9h6"/>',
+  deck: '<path d="M12 10h48c5 0 8 3 8 8l-2 13c-1 5-4 7-8 7H14c-4 0-7-2-8-7L4 18c0-5 3-8 8-8z"/><rect x="21" y="15" width="30" height="18" rx="2"/><path d="M13 18v.1M59 18v.1M11 28h5M56 28h5"/>',
+};
+const picture = (d, box) => `<svg viewBox="0 0 ${box}" aria-hidden="true">${d}</svg>`;
+const look = (id) => GAMES[id] ?? OTHER;
+const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iPhone / iPad', deck: 'Steam Deck' };
 
 const $ = (id) => document.getElementById(id);
 let language = navigator.language.startsWith('pl') ? 'pl' : 'en';
@@ -39,11 +77,18 @@ const size = (f) => `${f.name} (${Math.round(f.size / 1e6)} MB)`;
 const app = () => site.apps.find((a) => a.id === new FormData($('form')).get('app')) ?? site.apps[0];
 const target = () => new FormData($('form')).get('target');
 
-function choice(name, value, title, note, { checked = false, disabled = false } = {}) {
-  const label = document.createElement('label'), input = document.createElement('input'), small = document.createElement('small');
-  Object.assign(input, { type: 'radio', name, value, checked, disabled });
-  small.textContent = note;
-  label.append(input, title, small);
+// Text goes in as text; only the drawings above are markup.
+function choice(name, value, drawing, title, note, { checked = false, disabled = false, state = '' } = {}) {
+  const make = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e; };
+  const input = make('input', { type: 'radio', name, value, checked, disabled });
+  if (name === 'target') {
+    const label = make('label', { innerHTML: drawing });
+    label.prepend(input);
+    label.append(make('b', {}, title), make('small', { className: state }, note));
+    return label;
+  }
+  const label = make('label', {}, input, make('span', { className: 'art', innerHTML: drawing }), make('span', { className: 'words' }, make('strong', {}, title), make('small', {}, note)));
+  label.style.setProperty('--game', look(value)[0]);
   return label;
 }
 
@@ -55,19 +100,42 @@ function draw() {
   $('language').lang = language === 'pl' ? 'en' : 'pl';
   $('chosen').textContent = file ? size(file) : t.drop;
   $('chosen-extra').textContent = extra ? size(extra) : t.dropExtra;
+  $('drop').classList.toggle('has', Boolean(file));
+  $('extra-field').classList.toggle('has', Boolean(extra));
+  let missing = '';
   if (site) {
     const chosen = app(), device = target();
     $('version').textContent = chosen.version;
-    $('apps').replaceChildren(...site.apps.map((a) => choice('app', a.id, a.name, a.localName, { checked: a === chosen })));
+    if (site.branch && site.branch !== 'main') {
+      $('trial').hidden = false;
+      $('build').textContent = `(${[site.commit, site.date].filter(Boolean).join(', ')})`;
+    }
+    const focus = document.activeElement?.type === 'radio' ? document.activeElement.name : null;
+    $('apps').replaceChildren(...site.apps.map((a) => choice('app', a.id, picture(look(a.id)[1], '48 48'), a.name, a.localName, { checked: a === chosen })));
     const usable = Object.keys(chosen.targets).filter((k) => chosen.targets[k]);
     const current = usable.includes(device) ? device : usable[0];
     $('targets').replaceChildren(...Object.keys(chosen.targets).map((k) =>
-      choice('target', k, DEVICES[k], usable.includes(k) ? t[chosen.targets[k].status] : t.soon, { checked: k === current, disabled: !usable.includes(k) })));
+      choice('target', k, picture(SHAPES[k] ?? SHAPES.ios, '72 48'), DEVICES[k] ?? k, usable.includes(k) ? t[chosen.targets[k].status] : t.soon,
+        { checked: k === current, disabled: !usable.includes(k), state: chosen.targets[k]?.status })));
+    if (focus) document.querySelector(`input[name=${focus}]:checked`)?.focus();       // the arrow keys go on from here
+    document.body.style.setProperty('--game', look(chosen.id)[0]);
+    $('art').innerHTML = picture(look(chosen.id)[1], '48 48');
+    $('ticket-app').textContent = language === 'pl' ? chosen.localName : chosen.name;
+    $('ticket-target').textContent = `${DEVICES[current] ?? current}, ${chosen.targets[current].output.toUpperCase()}`;
     $('expected').textContent = t.expected(chosen);
+    $('files').textContent = chosen.extra ? t.files : t.file;
     $('extra-field').hidden = !chosen.extra;           // some games keep their data in a second file
     if (chosen.extra) $('expected-extra').textContent = t.expectedExtra(chosen.extra.name);
+    $('install').hidden = false;                       // from the start, so that nobody makes a package without use for it
+    $('how').textContent = t.how(DEVICES[current] ?? current);
+    $('needs').textContent = t.needs[current] ?? '';
+    $('steps').innerHTML = (t.install[current] ?? []).map((s) => `<li><span>${s.replace('$NAME', chosen.name)}</span></li>`).join('');
+    missing = !file ? t.needApk : chosen.extra && !extra ? t.needExtra : '';
   }
-  $('go').disabled = !site || !file || Boolean(app().extra && !extra) || Boolean(worker);
+  $('missing').textContent = missing;
+  $('go').disabled = !site || Boolean(missing) || Boolean(worker);
+  $('go').hidden = Boolean(worker) || state?.kind === 'done';
+  $('go').textContent = state?.kind === 'failed' ? t.again : t.go;
   $('status').hidden = !state;
   if (!state) return;
   const { kind } = state;
@@ -75,13 +143,12 @@ function draw() {
   $('message').textContent = t[kind];
   $('progress').hidden = kind === 'done' || kind === 'failed';
   if (kind === 'working') $('progress').value = Math.min(1, state.count / state.steps); else $('progress').removeAttribute('value');
-  $('detail').textContent = kind === 'working' ? t.of(state.count, state.steps) : kind === 'loading' ? t.loadingNote : state.error ?? '';
-  $('download').hidden = $('install').hidden = kind !== 'done';
+  $('detail').textContent = kind === 'done' ? t.below : kind === 'working' ? t.of(state.count, state.steps) : kind === 'loading' ? t.loadingNote : state.error ?? '';
+  $('download').hidden = kind !== 'done';
   if (kind === 'done') {
     $('download').href = link;
     $('download').download = state.name;
     $('download').textContent = t.save(state.output.toUpperCase(), Math.ceil(state.size / 1e6));
-    $('install').innerHTML = t.install[state.target].map((s) => `<li>${s.replace('$NAME', state.app)}</li>`).join('');
   }
 }
 
@@ -101,11 +168,15 @@ function choose(picked) {
 
 $('language').addEventListener('click', () => { language = language === 'pl' ? 'en' : 'pl'; draw(); });
 for (const id of ['apk', 'extra']) $(id).addEventListener('change', (e) => choose(e.target.files[0]));
-$('form').addEventListener('change', (e) => { if (e.target.type === 'radio') draw(); });
+$('form').addEventListener('change', (e) => {
+  if (e.target.type !== 'radio') return;
+  if (!worker) state = null;           // what was made before belongs to another choice
+  draw();
+});
 for (const type of ['dragover', 'dragleave', 'drop']) {
   document.addEventListener(type, (e) => {
     e.preventDefault();         // a file dropped beside the field must not replace the page
-    for (const id of ['drop', 'drop-extra']) $(id).classList.toggle('over', type === 'dragover');
+    for (const id of ['drop', 'extra-field']) $(id).classList.toggle('over', type === 'dragover');
     if (type === 'drop') for (const f of e.dataTransfer.files) choose(f);
   });
 }
@@ -115,7 +186,7 @@ $('form').addEventListener('submit', (e) => {
   const chosen = app(), device = target(), { output } = chosen.targets[device];
   if (link) URL.revokeObjectURL(link);
   link = null;
-  worker = new Worker('worker.js', { type: 'module' });
+  worker = new Worker(`worker.js?v=${site.commit ?? ''}`, { type: 'module' });
   worker.onerror = (x) => finish({ kind: 'failed', error: x.message ?? '' });
   worker.onmessage = ({ data }) => {
     if (data.kind === 'done') {
@@ -124,7 +195,7 @@ $('form').addEventListener('submit', (e) => {
     } else if (data.kind === 'failed') finish(data);
     else show({ ...data, steps: chosen.targets[device].steps ?? chosen.steps });
   };
-  worker.postMessage({ app: chosen, target: device, file, extra: chosen.extra ? extra : undefined });
+  worker.postMessage({ app: chosen, target: device, file, extra: chosen.extra ? extra : undefined, stamp: site.commit ?? '' });
   show({ kind: 'loading' });
 });
 
