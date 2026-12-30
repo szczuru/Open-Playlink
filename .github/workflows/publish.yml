@@ -18,6 +18,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
+      PAGE: ${{ inputs.name }}-${{ github.run_attempt }}        # another try must not find two of the same name
       LIVE: https://szczuru.github.io/Open-Playlink
     steps:
       - uses: actions/checkout@v4
@@ -44,9 +45,17 @@ jobs:
           python3 web/build_site.py _site/dev --branch dev
       - uses: actions/upload-pages-artifact@v3
         with:
-          name: ${{ inputs.name }}
+          name: ${{ env.PAGE }}
           path: _site
+      # GitHub lists a new artifact with a delay, and deploy-pages asks only once.
+      - run: |
+          for i in $(seq 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$PAGE" -q .total_count || true)
+            [ "$n" = 1 ] && exit 0
+            sleep 4
+          done
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
         with:
-          artifact_name: ${{ inputs.name }}
+          artifact_name: ${{ env.PAGE }}
