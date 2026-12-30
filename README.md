@@ -45,8 +45,10 @@ Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu �
 - `main`: wydane porty, na wszystkie platformy. Z niej powstaje strona.
 - `dev`: to samo i porty, które czekają na wydanie. Jest tylko budowana i sprawdzana.
 
+Program na iOS wymaga Maca, a GitHubowi często ich brakuje. Dlatego jest budowany tylko po zmianie swojego kodu, a programy wydanych portów (bez plików z gier) czekają w wydaniu `ios-programs`. Gdy nowego nie uda się zbudować, strona używa ostatniego wydanego. Nową aplikację dopisz do `.github/ios_programs.py`.
+
 ## Wersje
 
 Wersję aplikacji zapisuje pole `version` w jej `app.json`, np. `1.0`. Stamtąd biorą ją programy na wszystkie konsole i strona, więc przy nowym wydaniu wystarczy zmienić ją w tym miejscu. PS Vita przyjmuje tylko zapis `NN.NN`, więc w jej systemie 1.0 to `01.00`.
 
-Projekt nie jest związany z Sony Interactive Entertainment. Nazwy należą do ich właścicieli.
+Projekt nie jest związany z Sony Interactive Entertainment ani z Days of Wonder. Nazwy należą do ich właścicieli.

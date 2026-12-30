@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   test:
@@ -85,22 +86,41 @@ jobs:
           path: apps/*/port/platform/vita/*.vpk
           if-no-files-found: error
 
-  ios:
-    runs-on: macos-15
+  # GitHub often has no Mac for us. A program for iOS is built only when its code has changed; see .github/ios_programs.py.
+  ios-plan:
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
     steps:
       - uses: actions/checkout@v4
-      - run: make -C apps/knowledge-is-power/port/platform/ios -j4
-      - run: make -C apps/knowledge-is-power/port/platform/ios -j4 EDITION=decades
-      - run: make -C apps/hidden-agenda/port/platform/ios -j4
-      - run: make -C apps/ticket-to-ride/port/platform/ios -j4
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ios_programs.py plan >> "$GITHUB_OUTPUT" && cat "$GITHUB_OUTPUT"
+
+  ios:
+    needs: ios-plan
+    if: needs.ios-plan.outputs.build != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        program: ${{ fromJSON(needs.ios-plan.outputs.build) }}
+    name: ios (${{ matrix.program.name }})
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C ${{ matrix.program.folder }} -j4 EDITION=${{ matrix.program.edition }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ios
-          path: apps/*/port/platform/ios/*.ipa
+          name: ios-${{ matrix.program.name }}-${{ matrix.program.code }}
+          path: ${{ matrix.program.folder }}/${{ matrix.program.name }}.ipa
           if-no-files-found: error
 
   # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.
   ios-simulator:
+    needs: ios-plan
+    if: contains(needs.ios-plan.outputs.build, '"kip"')
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -129,7 +149,9 @@ jobs:
             log.txt
 
   site:
-    needs: [test, switch, vita, ios]
+    needs: [test, switch, vita, ios-plan, ios]
+    # Without a new program for iOS the page gets the last released one.
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.switch.result == 'success' && needs.vita.result == 'success' && needs.ios-plan.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -141,18 +163,17 @@ jobs:
         with:
           name: vita
           path: apps
-      - uses: actions/download-artifact@v4
-        with:
-          name: ios
-          path: apps
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/ios_programs.py fetch
       - run: python3 web/build_site.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -164,3 +185,19 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Keeps the programs for iOS of the released ports, so that they need not be built again.
+  release-ios:
+    needs: site
+    if: ${{ !cancelled() && needs.site.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency: release-ios
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/ios_programs.py fetch
+      - run: python3 .github/ios_programs.py release

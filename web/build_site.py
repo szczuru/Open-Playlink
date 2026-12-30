@@ -32,6 +32,10 @@ def main():
         for name, target in app["targets"].items():
             if target:
                 source = path.parent / target["runtime"]
+                if name == "ios" and not source.exists():       # GitHub had no Mac and there is no older one: shown as planned
+                    print("%s: brak programu na iOS" % app["id"])
+                    app["targets"][name] = None
+                    continue
                 target["runtime"] = name + source.suffix
                 shutil.copy(source, files / target["runtime"])      # a missing build stops everything
         apps.append(app)
