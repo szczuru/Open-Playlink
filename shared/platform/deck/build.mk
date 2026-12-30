@@ -3,6 +3,7 @@
 DECK		:=	$(patsubst %/,%,$(dir $(lastword $(MAKEFILE_LIST))))
 FONT		:=	$(DECK)/../../fonts/LiberationSans-Bold.ttf
 SOURCES		+=	$(DECK)/main.cpp $(DECK)/keyboard.cpp
+# cstddef: newer libraries bring size_t along by themselves.
 # Objects have the name of their folder too: files of different folders may be called the same.
 object		=	$(BUILD)/$(notdir $(patsubst %/,%,$(dir $1)))-$(notdir $(1:.cpp=.o))
 OBJECTS		:=	$(foreach s,$(SOURCES),$(call object,$s))
@@ -10,7 +11,7 @@ CXX			:=	g++
 SDL_CFLAGS	?=	$(shell pkg-config --cflags sdl2)
 SDL_LIBS	?=	$(shell pkg-config --libs sdl2)
 CXXFLAGS	:=	-std=gnu++17 -O2 -march=x86-64-v2 -DNDEBUG -DFONT='"$(FONT)"' $(DEFINES) $(SDL_CFLAGS) -Wall -Wextra -Wno-missing-field-initializers \
-				-ffunction-sections -fdata-sections -pthread -MMD -MP
+				-ffunction-sections -fdata-sections -pthread -include cstddef -MMD -MP
 
 .PHONY: all clean
 
