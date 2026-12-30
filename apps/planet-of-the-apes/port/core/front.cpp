@@ -45,7 +45,7 @@ Front::Front(Stage& stage, Link& link, kip::Discovery& finder, Device& device, c
     left_.button = &two.get("CODE_LeftButton");
     right_.button = &two.get("CODE_RightButton");
     for (Side* s : {&left_, &right_}) { s->circle = &s->button->get("Circle"); s->light = &s->button->get("PressHighlight"); }
-    screen("JoinScreen").get("Logo").image->sprite = "en";
+    if (auto& logo = screen("JoinScreen").get("Logo").image) logo->sprite = "en";
     Node& list = screen("ConsoleListScreen").get("Content");
     if (!list.kids.empty()) { row_ = std::move(list.kids[0]); list.kids.clear(); }
     finder_.start();

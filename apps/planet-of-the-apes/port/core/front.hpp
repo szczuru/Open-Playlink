@@ -37,7 +37,11 @@ public:
     bool showing(const std::string& screen) const;          // or about to be
     bool visible(const std::string& screen) const { auto i = screens_.find(screen); return i != screens_.end() && i->second->active; }
     bool moving() const { return !changes_.empty(); }
-    Node& screen(const std::string& name) { return *screens_.at(name); }
+    Node& screen(const std::string& name) {                 // empty when the data has no such screen
+        auto& s = screens_[name];
+        if (!s) { s = std::make_unique<Node>(); s->active = false; }
+        return *s;
+    }
     const Names& wanted() const { return wanted_; }
 
 private:
