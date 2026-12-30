@@ -15,6 +15,9 @@ constexpr float kLight[3] = {-0.569f, 0.660f, -0.491f};     // towards the light
 // Rounds down; much faster than floor() on the Vita. Good for the coordinates of textures.
 int whole(float v) { return (int)(v + 16384.f) - 16384; }
 
+// The first pixel whose middle is not before v.
+int first(float v) { return 16384 - (int)(16384.5f - v); }
+
 uint32_t mix(uint32_t to, uint32_t from, unsigned a) {      // a: 0..256
     const uint32_t rb = ((to & 0xFF00FF) * (256 - a) + (from & 0xFF00FF) * a) >> 8 & 0xFF00FF;
     const uint32_t g = ((to & 0xFF00) * (256 - a) + (from & 0xFF00) * a) >> 8 & 0xFF00;
@@ -24,9 +27,36 @@ uint32_t mix(uint32_t to, uint32_t from, unsigned a) {      // a: 0..256
 
 bool FaceProps::load() {
     wire::Bytes data;
-    if (!files_.read("ar/face.bin", data) || !face_.load(std::move(data))) return false;
-    data.clear();
-    if (!files_.read("ar/" + avatar_ + ".bin", data)) return false;
+    switch (state_) {
+    case Waiting:                           // the player sees the camera first
+        state_ = Face;
+        return true;
+    case Face:
+        state_ = Models;
+        return files_.read("ar/face.bin", data) && face_.load(std::move(data));
+    case Models:
+        state_ = Pictures;
+        return files_.read("ar/" + avatar_ + ".bin", data) && parse(data);
+    default:
+        if (textures_.size() == names_.size()) { state_ = Ready; return true; }
+        textures_.emplace_back();
+        return open(textures_.back(), names_[textures_.size() - 1]);
+    }
+}
+
+bool FaceProps::open(Texture& t, const std::string& name) const {
+    wire::Bytes file;
+    int channels;
+    if (!files_.read("tex/" + name + ".png", file)) return false;
+    uint8_t* p = stbi_load_from_memory(file.data(), (int)file.size(), &t.w, &t.h, &channels, 4);
+    if (!p) return false;
+    t.px.resize((size_t)t.w * t.h);
+    memcpy(t.px.data(), p, t.px.size() * 4);
+    stbi_image_free(p);
+    return true;
+}
+
+bool FaceProps::parse(const wire::Bytes& data) {
     size_t at = 0;
     bool good = true;
     auto take = [&](void* to, size_t size) {
@@ -46,17 +76,7 @@ bool FaceProps::load() {
         take(&length, 1);
         std::string name(length, 0);
         take(&name[0], length);
-        wire::Bytes file;
-        Texture t;
-        int channels;
-        if (good && files_.read("tex/" + name + ".png", file))
-            if (uint8_t* p = stbi_load_from_memory(file.data(), (int)file.size(), &t.w, &t.h, &channels, 4)) {
-                t.px.resize((size_t)t.w * t.h);
-                memcpy(t.px.data(), p, t.px.size() * 4);
-                stbi_image_free(p);
-            }
-        if (t.px.empty()) return false;
-        textures_.push_back(std::move(t));
+        names_.push_back(name);
     }
     const uint32_t count = number();
     for (uint32_t i = 0; i < count && good; ++i) {
@@ -69,7 +89,7 @@ bool FaceProps::load() {
         take(&p.cutoff, 4);
         const uint32_t vertices = number(), indices = number();
         static_assert(sizeof(Vertex) == 24 && sizeof(Moved) == 8, "as written by props.py");
-        if (!good || vertices > 65535 || indices > 1000000 || p.texture >= (int)textures_.size() || p.kind > Bulge) return false;
+        if (!good || vertices > 65535 || indices > 1000000 || p.texture >= (int)names_.size() || p.kind > Bulge) return false;
         p.vertices.resize(vertices);
         take(p.vertices.data(), vertices * sizeof(Vertex));
         if (head[3]) {
@@ -143,12 +163,15 @@ template <class Paint> void FaceProps::fill(const Part& p, Paint paint) {
         if (std::fabs(area) < 1e-6f || (area < 0 && !(p.flags & TwoSided))) continue;       // the front turns clockwise
         const float left = std::min({a.x, b.x, c.x}), right = std::max({a.x, b.x, c.x});
         const float top = std::min({a.y, b.y, c.y}), low = std::max({a.y, b.y, c.y});
-        if (right < 0 || low < 0 || left > n_ || top > n_) continue;
-        const int y0 = std::max(0, (int)std::ceil(top - 0.5f)), y1 = std::min(n_ - 1, (int)std::floor(low - 0.5f));
-        const float k = 1 / area;
+        if (right < 0 || low < 0 || left > n_ || top > n_ || right - left > 8000 || low - top > 8000) continue;
+        const int y0 = std::max(0, first(top)), y1 = std::min(n_, first(low)) - 1;
+        if (y0 > y1 || first(left) >= first(right)) continue;       // between the middles of the pixels
+        const bool tiny = right - left < 2 && low - top < 2;       // of one colour; most are, and slopes take long
+        const float k = tiny ? 0 : 1 / area;
         // Everything is linear on the screen once it is divided by the distance.
         struct Slope { float at, dx, dy; };
         auto slope = [&](float va, float vb, float vc) {
+            if (tiny) return Slope{va, 0, 0};
             const float dx = ((vb - va) * (c.y - a.y) - (vc - va) * (b.y - a.y)) * k, dy = ((vc - va) * (b.x - a.x) - (vb - va) * (c.x - a.x)) * k;
             return Slope{va - dx * a.x - dy * a.y, dx, dy};
         };
@@ -163,7 +186,7 @@ template <class Paint> void FaceProps::fill(const Part& p, Paint paint) {
             };
             edge(a, b); edge(b, c); edge(c, a);
             if (from >= to) continue;
-            const int x0 = std::max(0, (int)std::ceil(std::max(from, -1.f) - 0.5f)), x1 = std::min(n_, (int)std::ceil(std::min(to, n_ + 1.f) - 0.5f));
+            const int x0 = std::max(0, first(std::max(from, -1.f))), x1 = std::min(n_, first(std::min(to, n_ + 1.f)));
             const float cx = x0 + 0.5f;
             float iw = w.at + w.dx * cx + w.dy * cy, iu = u.at + u.dx * cx + u.dy * cy, iv = v.at + v.dx * cx + v.dy * cy, il = l.at + l.dx * cx + l.dy * cy;
             for (size_t at = (size_t)y * n_ + x0, end = (size_t)y * n_ + std::max(x0, x1); at < end; ++at, iw += w.dx, iu += u.dx, iv += v.dx, il += l.dx)
@@ -172,7 +195,7 @@ template <class Paint> void FaceProps::fill(const Part& p, Paint paint) {
     }
 }
 
-void FaceProps::draw(const Part& p, uint32_t* px) {
+void FaceProps::put(const Part& p, uint32_t* px) {
     float* depth = depth_.data();
     if (p.kind == Hide) {
         fill(p, [=](size_t at, float w, float, float, float) { if (w > depth[at]) depth[at] = w; });
@@ -261,9 +284,10 @@ void FaceProps::bulge(const Part& p, uint32_t* px) {
     });
 }
 
-// Stands still behind the player, so it is drawn only once.
+// Stands still behind the player, so it is drawn only once for every size of the picture.
 void FaceProps::background() {
     behind_.clear();
+    behindSize_ = n_;
     bool any = false;
     for (const Part& p : parts_) any |= p.anchor == kBackground;
     if (!any) return;
@@ -271,35 +295,38 @@ void FaceProps::background() {
     depth_.assign((size_t)n_ * n_, 0);
     for (int pass : {Solid, Cutout, Blend})
         for (const Part& p : parts_)
-            if (p.anchor == kBackground && p.kind == pass) { place(p, Pose(), false); draw(p, behind_.data()); }
-    parts_.erase(std::remove_if(parts_.begin(), parts_.end(), [](const Part& p) { return p.anchor == kBackground; }), parts_.end());
+            if (p.anchor == kBackground && p.kind == pass) { place(p, Pose(), false); put(p, behind_.data()); }
 }
 
-void FaceProps::apply(std::vector<uint32_t>& px, int n) {
+void FaceProps::follow(const std::vector<uint32_t>& px, int n) {
+    seen_ = false;
     if (state_ == Missing || px.size() != (size_t)n * n) return;
-    if (state_ == Waiting) { state_ = Loading; return; }        // the player sees the camera before the files are read
-    if (state_ == Loading) {
-        n_ = n;
-        state_ = load() ? Ready : Missing;
-        if (state_ == Missing) { parts_.clear(); textures_.clear(); return; }
-        background();
-    }
-    if (n != n_ || !face_.find(px.data(), n)) return;
+    if (state_ == Ready) { seen_ = face_.find(px.data(), n); return; }
+    if (load()) return;
+    state_ = Missing;
+    parts_.clear();
+    textures_.clear();
+}
+
+void FaceProps::draw(std::vector<uint32_t>& px, int n) {
+    if (!seen_ || px.size() != (size_t)n * n) return;
+    n_ = n;
+    if (behindSize_ != n) background();
     const Pose& pose = face_.pose();
     auto each = [&](int kind, void (FaceProps::*how)(const Part&, uint32_t*)) {
         for (const Part& p : parts_)
-            if (p.kind == kind) { place(p, pose, true); (this->*how)(p, px.data()); }
+            if (p.kind == kind && p.anchor != kBackground) { place(p, pose, true); (this->*how)(p, px.data()); }
     };
     depth_.assign((size_t)n * n, 0);
     each(Bulge, &FaceProps::bulge);
     each(Makeup, &FaceProps::paint);
     depth_.assign((size_t)n * n, 0);
-    each(Hide, &FaceProps::draw);
-    each(Solid, &FaceProps::draw);
-    each(Cutout, &FaceProps::draw);
+    each(Hide, &FaceProps::put);
+    each(Solid, &FaceProps::put);
+    each(Cutout, &FaceProps::put);
     if (!behind_.empty())
         for (size_t i = 0; i < px.size(); ++i) if (depth_[i] == 0 && behind_[i]) px[i] = behind_[i];
-    each(Blend, &FaceProps::draw);
+    each(Blend, &FaceProps::put);
 }
 
 } // namespace kip

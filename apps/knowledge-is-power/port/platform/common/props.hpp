@@ -9,8 +9,11 @@ namespace kip {
 class FaceProps {
 public:
     FaceProps(IFiles& files, std::string avatar) : files_(files), avatar_(std::move(avatar)) {}
-    // Changes a square picture of n x n RGBA pixels that is not mirrored. The first calls only load the files.
-    void apply(std::vector<uint32_t>& px, int n);
+    // Looks for the face in a square picture of n x n RGBA pixels that is not mirrored. The first calls only load the files,
+    // one at a time, so that the camera picture does not stop.
+    void follow(const std::vector<uint32_t>& px, int n);
+    // Draws into the picture that was looked at last, which may be larger or smaller by now.
+    void draw(std::vector<uint32_t>& px, int n);
 
 private:
     enum Kind { Hide, Solid, Cutout, Blend, Makeup, Bulge };        // as in props.py
@@ -27,9 +30,11 @@ private:
         std::vector<uint16_t> faces;
     };
     struct Corner { float x, y, w, u, v, light; };      // on the screen; w is 1 / distance
-    bool load();
+    bool load();                            // the next file; false if it is missing or damaged
+    bool parse(const wire::Bytes& data);
+    bool open(Texture& t, const std::string& name) const;
     void place(const Part& p, const Pose& pose, bool follow);
-    void draw(const Part& p, uint32_t* px);
+    void put(const Part& p, uint32_t* px);
     template <class Paint> void fill(const Part& p, Paint paint);
     void paint(const Part& p, uint32_t* px);
     void bulge(const Part& p, uint32_t* px);
@@ -37,12 +42,14 @@ private:
 
     IFiles& files_;
     std::string avatar_;
-    enum { Waiting, Loading, Ready, Missing } state_ = Waiting;
+    enum { Waiting, Face, Models, Pictures, Ready, Missing } state_ = Waiting;
+    bool seen_ = false;
+    std::vector<std::string> names_;            // of the textures
     FaceFinder face_;
     float morph_ = 0, opaque_ = 0;
     std::vector<Texture> textures_;
     std::vector<Part> parts_;
-    int n_ = 0;
+    int n_ = 0, behindSize_ = 0;
     std::vector<float> depth_;                  // 1 / distance of what was drawn; 0 where there is nothing
     std::vector<uint32_t> behind_, copy_;       // the background; 0 where the camera picture shows
     std::vector<Corner> corners_;

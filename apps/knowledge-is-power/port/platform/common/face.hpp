@@ -24,6 +24,7 @@ public:
     static constexpr int kPoints = 68;
     bool load(wire::Bytes data);            // false if the file is missing or damaged
     // Looks at a square picture of n x n RGBA pixels; follows the face from one picture to the next.
+    // The pose does not depend on n, but n must stay the same.
     bool find(const uint32_t* px, int n);
     const Pose& pose() const { return pose_; }
     // How far a point of the face is from its place on the model of the head, in head space.
@@ -38,7 +39,8 @@ private:
     struct Stage { float limit; int from, to; };
     struct Pixel { float x, y; uint32_t near; };
     struct Tree { uint16_t pixels[6]; float limits[3], scale; int8_t leaves[4][kPoints * 2]; };
-    bool detect(Box& out) const;
+    static constexpr float kFixed = 1 << 26;                     // fits() adds whole numbers, which the Vita does four at a time
+    bool detect(Box& out, const Box* near = nullptr) const;     // near: only faces about there
     bool passes(const std::vector<uint32_t>& sums, int stride, int x, int y) const;
     void fit(const Box& box, std::vector<float>& points) const;
     Box around(const std::vector<float>& points) const;
@@ -58,6 +60,7 @@ private:
     Vec3 shift_[kPoints];
     bool known_ = false;
     int age_ = 0, missed_ = 0;
+    unsigned looks_ = 0;
 };
 
 } // namespace kip

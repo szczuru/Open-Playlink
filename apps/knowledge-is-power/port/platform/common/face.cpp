@@ -8,7 +8,7 @@ namespace kip {
 
 namespace {
 constexpr int kWindow = 32;                 // the detector looks at squares of that size
-constexpr int kLook = 160;                  // the picture is made that small before it looks for a face
+constexpr int kLook = 144;                  // the picture is made that small before it looks for a face
 constexpr int kCheck = 12;                  // pictures between two looks at a face that is being followed
 
 int nearest(float v) { return (int)(v + 16384.5f) - 16384; }     // much faster than lround() on the Vita
@@ -92,12 +92,14 @@ bool FaceFinder::passes(const std::vector<uint32_t>& sums, int stride, int x, in
     return true;
 }
 
-bool FaceFinder::detect(Box& out) const {
+bool FaceFinder::detect(Box& out, const Box* near) const {
     struct Hit { float x, y, size; int count; };
     std::vector<Hit> hits;
     std::vector<uint8_t> small;
     std::vector<uint32_t> sums;
-    for (float m = kLook; m >= kWindow + 4; m /= 1.12f) {
+    for (float m = kLook; m >= kWindow + 4; m /= 1.15f) {
+        const float window = kWindow * (float)n_ / m;
+        if (near && (window > 1.7f * near->size || near->size > 1.7f * window)) continue;
         const int side = (int)m, stride = side + 1;
         const float step = (float)n_ / side;
         sums.assign((size_t)stride * stride, 0);
@@ -114,8 +116,14 @@ bool FaceFinder::detect(Box& out) const {
                 sums[(size_t)(y + 1) * stride + x + 1] = sums[(size_t)y * stride + x + 1] + row;
             }
         }
-        for (int y = 0; y + kWindow <= side; y += 2)
-            for (int x = 0; x + kWindow <= side; x += 2)
+        int x0 = 0, y0 = 0, x1 = side - kWindow, y1 = side - kWindow;
+        if (near) {
+            const float cx = near->x / step - kWindow / 2, cy = near->y / step - kWindow / 2, around = kWindow * 0.4f;
+            x0 = std::clamp((int)(cx - around), 0, x1); x1 = std::clamp((int)(cx + around), 0, x1);
+            y0 = std::clamp((int)(cy - around), 0, y1); y1 = std::clamp((int)(cy + around), 0, y1);
+        }
+        for (int y = y0; y <= y1; y += 2)
+            for (int x = x0; x <= x1; x += 2)
                 if (passes(sums, stride, x, y)) {
                     const float size = kWindow * step, cx = x * step + size / 2, cy = y * step + size / 2;
                     Hit* same = nullptr;
@@ -152,6 +160,7 @@ FaceFinder::Box FaceFinder::around(const std::vector<float>& p) const {
 void FaceFinder::fit(const Box& box, std::vector<float>& out) const {
     std::vector<float> now = mean_;
     std::vector<int> seen(pixels_);
+    int32_t sum[kPoints * 2];
     const float c = box.cos * box.size, s = box.sin * box.size;
     for (const uint8_t* at : cascades_) {
         const Pixel* pixels = reinterpret_cast<const Pixel*>(at);
@@ -164,15 +173,16 @@ void FaceFinder::fit(const Box& box, std::vector<float>& out) const {
             const int px = nearest(box.x + c * x - s * y), py = nearest(box.y + s * x + c * y);
             seen[i] = px >= 0 && py >= 0 && px < n_ && py < n_ ? grey_[(size_t)py * n_ + px] : 0;
         }
+        memset(sum, 0, sizeof sum);
         for (int i = 0; i < trees_; ++i) {
             const Tree& t = trees[i];
             int k = 0;
             while (k < 3) k = 2 * k + (seen[t.pixels[2 * k]] - seen[t.pixels[2 * k + 1]] > t.limits[k] ? 1 : 2);
             const int8_t* leaf = t.leaves[k - 3];
-            const float scale = t.scale;
-            float* to = now.data();
-            for (int v = 0; v < kPoints * 2; ++v) to[v] += scale * leaf[v];
+            const int32_t scale = (int32_t)(t.scale * kFixed);
+            for (int v = 0; v < kPoints * 2; ++v) sum[v] += scale * leaf[v];
         }
+        for (int v = 0; v < kPoints * 2; ++v) now[v] += sum[v] / kFixed;
     }
     out.resize(kPoints * 2);
     for (int i = 0; i < kPoints; ++i) {
@@ -252,22 +262,19 @@ bool FaceFinder::find(const uint32_t* px, int n) {
         grey_[i] = (uint8_t)(((p & 255) * 77 + (p >> 8 & 255) * 150 + (p >> 16 & 255) * 29) >> 8);
     }
     Box box{};
-    bool jumped = !known_;
+    const bool jumped = !known_;
     if (known_) {
         box = around(points_);
         Box again;
         if (++age_ >= kCheck) {
             // A look from time to time notices a face that has left or been lost.
             age_ = 0;
-            if (!detect(again)) { if (++missed_ >= 3) known_ = false; }
-            else {
-                missed_ = 0;
-                if (std::hypot(again.x - box.x, again.y - box.y) > 0.4f * again.size || again.size > 1.8f * box.size || box.size > 1.8f * again.size) { box = again; jumped = true; }
-            }
+            if (detect(again, &box)) missed_ = 0;
+            else if (++missed_ >= 3) known_ = false;
         }
         if (!known_) return false;
     } else {
-        if (!detect(box)) return false;
+        if (looks_++ % 2 || !detect(box)) return false;     // a look at the whole picture takes long
         age_ = missed_ = 0;
     }
     std::vector<float> points;

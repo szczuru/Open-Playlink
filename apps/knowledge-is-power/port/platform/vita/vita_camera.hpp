@@ -11,14 +11,14 @@
 
 class VitaCamera : public kip::Camera {
 public:
-    VitaCamera() { lock_ = sceKernelCreateMutex("kip_camera", 0, 0, nullptr); }
+    VitaCamera() { live = kSize / 2; lock_ = sceKernelCreateMutex("kip_camera", 0, 0, nullptr); }
     ~VitaCamera() override { stop(); sceKernelDeleteMutex(lock_); }
 
     void start() override {
         stop();
         failed_ = fresh_ = false;
         run_ = true;
-        thread_ = sceKernelCreateThread("kip_camera", entry, 0x10000100, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_1, nullptr);
+        thread_ = sceKernelCreateThread("kip_camera", entry, kPriority, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_1, nullptr);
         VitaCamera* self = this;
         if (thread_ < 0 || sceKernelStartThread(thread_, sizeof self, &self) < 0) {
             if (thread_ >= 0) sceKernelDeleteThread(thread_);
@@ -48,6 +48,8 @@ public:
     }
 
 private:
+    // Below the threads that draw the screen, one of which shares this core: they must never wait for a camera picture.
+    static constexpr int kPriority = 0x10000100 + 16;
     static constexpr int kWidth = 640, kHeight = 480, kDevice = SCE_CAMERA_DEVICE_FRONT;
     static_assert(kHeight == kSize);
 

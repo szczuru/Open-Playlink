@@ -51,8 +51,9 @@ PhotoFilter::PhotoFilter(SoftCanvas& canvas, const std::string& avatar) {
         for (int k = 0; k < 4; ++k) over_[i] |= (uint32_t)(over[i * 4 + k] * 255 + 0.5f) << 8 * k;
 }
 
-void PhotoFilter::apply(std::vector<uint32_t>& px) const {
-    if (table_.empty() || px.size() != over_.size()) return;
+void PhotoFilter::apply(std::vector<uint32_t>& px, int n) const {
+    if (table_.empty() || over_.empty() || px.size() != (size_t)n * n || Camera::kSize % n) return;
+    const size_t step = Camera::kSize / n;
     for (size_t i = 0; i < px.size(); ++i) {
         // Red and green are smoothed between the entries of the table and blue is rounded, as in the shader.
         const uint32_t p = px[i];
@@ -60,7 +61,7 @@ void PhotoFilter::apply(std::vector<uint32_t>& px) const {
         const unsigned x = r >> 8, y = g >> 8, fx = r & 255, fy = g & 255, x1 = std::min(31u, x + 1), y1 = std::min(31u, y + 1);
         const uint32_t *top = &table_[y * 1024 + b * 32], *low = &table_[y1 * 1024 + b * 32];
         const unsigned k3 = fx * fy >> 8, k1 = fx - k3, k2 = fy - k3, k0 = 256 - fx - fy + k3;
-        const uint32_t c0 = top[x], c1 = top[x1], c2 = low[x], c3 = low[x1], o = over_[i], keep = 256 - (o >> 24);
+        const uint32_t c0 = top[x], c1 = top[x1], c2 = low[x], c3 = low[x1], o = over_[(i / n * Camera::kSize + i % n) * step], keep = 256 - (o >> 24);
         uint32_t rb = ((c0 & 0xFF00FF) * k0 + (c1 & 0xFF00FF) * k1 + (c2 & 0xFF00FF) * k2 + (c3 & 0xFF00FF) * k3) >> 8 & 0xFF00FF;
         uint32_t gg = ((c0 >> 8 & 255) * k0 + (c1 >> 8 & 255) * k1 + (c2 >> 8 & 255) * k2 + (c3 >> 8 & 255) * k3) >> 8;
         rb = (rb * keep >> 8 & 0xFF00FF) + (o & 0xFF00FF);
@@ -69,10 +70,47 @@ void PhotoFilter::apply(std::vector<uint32_t>& px) const {
     }
 }
 
+PhotoLook::Hold::Hold(std::atomic_flag& flag) : f(flag) { while (f.test_and_set()) {} }
+
+PhotoLook::PhotoLook(SoftCanvas& canvas, IFiles& files, const std::string& avatar, int live)
+    : filter_(canvas, avatar), props_(std::make_unique<FaceProps>(files, avatar)), live_(live) {}
+PhotoLook::~PhotoLook() = default;
+
+void PhotoLook::show(std::vector<uint32_t>& px) {
+    constexpr int size = Camera::kSize;
+    if (px.size() != (size_t)size * size) return;
+    Hold hold(busy_);
+    if (live_ * 2 == size) {
+        raw_.swap(px);
+        px.resize((size_t)live_ * live_);
+        for (int y = 0; y < live_; ++y) {
+            const uint32_t *a = &raw_[(size_t)y * 2 * size], *b = a + size;
+            uint32_t* to = &px[(size_t)y * live_];
+            for (int x = 0; x < live_; ++x, a += 2, b += 2) {
+                const uint32_t rb = (a[0] & 0xFF00FF) + (a[1] & 0xFF00FF) + (b[0] & 0xFF00FF) + (b[1] & 0xFF00FF), g = (a[0] >> 8 & 255) + (a[1] >> 8 & 255) + (b[0] >> 8 & 255) + (b[1] >> 8 & 255);
+                to[x] = 0xFF000000u | (rb >> 2 & 0xFF00FF) | (g << 6 & 0xFF00);
+            }
+        }
+    } else raw_ = px;
+    props_->follow(px, live_);
+    props_->draw(px, live_);
+    filter_.apply(px, live_);
+}
+
+bool PhotoLook::finish(std::vector<uint32_t>& px) {
+    Hold hold(busy_);
+    if (raw_.empty()) return false;
+    px = raw_;
+    props_->draw(px, Camera::kSize);
+    filter_.apply(px, Camera::kSize);
+    return true;
+}
+
 void PhotoBooth::update(double now) {
     if (!camera_) return;
     const Screen screen = client_.state().screen;
     if (!ui_.photo.empty() && (screen == Screen::Initial || screen == Screen::NameEntry || screen == Screen::Avatar)) clear();
+    if (screen != Screen::Portrait && !running_) look_.reset();
     const bool wanted = client_.camera && screen == Screen::Portrait && ui_.photo.empty();
     if (wanted != running_) {
         running_ = wanted;
@@ -83,16 +121,16 @@ void PhotoBooth::update(double now) {
             pictures_ = 0;
             const char* avatar = pictureOf(client_.state().lockedAvatar);
             const std::string name = avatar ? avatar : "";
-            auto look = std::make_shared<PhotoFilter>(canvas_, name);
-            auto props = std::make_shared<FaceProps>(files_, name);         // reads its files on the camera's thread
-            camera_->filter = [look, props](std::vector<uint32_t>& px) { props->apply(px, Camera::kSize); look->apply(px); };
+            if (!look_ || lookOf_ != name) look_ = std::make_shared<PhotoLook>(canvas_, files_, name, camera_->live);
+            lookOf_ = name;
+            camera_->filter = [look = look_](std::vector<uint32_t>& px) { look->show(px); };
             camera_->start();
-        } else { camera_->stop(); release(); }
+        } else stop();
     }
     if (!running_) return;
-    if (camera_->frame(last_) && last_.size() == (size_t)Camera::kSize * Camera::kSize) {
+    const int n = camera_->live;
+    if (camera_->frame(last_) && last_.size() == (size_t)n * n) {
         // The player sees a mirror, cut to a circle.
-        constexpr int n = Camera::kSize;
         shown_.resize(last_.size());
         for (int y = 0; y < n; ++y) {
             const float d = std::fabs(y + 0.5f - n / 2.f), half = std::sqrt(std::max(0.f, n * n / 4.f - d * d));
@@ -111,16 +149,16 @@ void PhotoBooth::update(double now) {
     if (camera_->waiting()) heard_ = now;
     if (camera_->failed() || now - heard_ > 6) {
         if (client_.link().log) client_.link().log("! no picture from the camera");
-        camera_->stop();
-        release();
+        stop();
+        look_.reset();
         running_ = ui_.feed = false;
         client_.camera = false;             // from now on without a photo, as on a device that has no camera
         client_.photoDone();
     }
 }
 
-// After stop(): the models of the props take several megabytes.
-void PhotoBooth::release() {
+void PhotoBooth::stop() {
+    camera_->stop();
     camera_->filter = nullptr;
     if (pictures_ < 2 || heard_ <= shownAt_ || !client_.link().log) return;
     char line[80];
@@ -130,8 +168,9 @@ void PhotoBooth::release() {
 
 void PhotoBooth::take() {
     if (!running_ || !ui_.feed) return;
-    camera_->stop();
-    release();
+    stop();
+    if (look_) look_->finish(last_);
+    if (last_.size() != (size_t)Camera::kSize * Camera::kSize) return;
     running_ = ui_.feed = false;
     for (uint32_t& p : last_) p |= 0xFF000000u;
     // A name of its own for every photo, since the canvas keeps what it made of the last one.
