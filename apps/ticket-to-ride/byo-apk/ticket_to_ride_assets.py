@@ -71,6 +71,7 @@ UNUSED = re.compile("Achiev|Tuto|Shop|Facebook|Twitter|Account|Chat|Rematch|Logi
 
 class TicketToRide(kit.Game):
     program = "ticket-to-ride"
+    title = "Ticket to Ride"
     package = "com.daysofwonder.tt.androidPlayLink"
     certificate = "12cea2966d45de83581c65e2412a058f5a56f9fab4bc91396302c114904d1157"
     apks = {"95eff803c42132ad96cba69ae8e1f15ec1dfa28ab8bb557d395f31c9020d9bff": "2.7.2"}

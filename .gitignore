@@ -14,6 +14,10 @@ build/
 *.elf
 *.vpk
 *.ipa
+/apps/knowledge-is-power/port/platform/deck/kip
+/apps/knowledge-is-power/port/platform/deck/decades
+/apps/hidden-agenda/port/platform/deck/hidden-agenda
+/apps/ticket-to-ride/port/platform/deck/ticket-to-ride
 build-*/
 *.map
 /_site/

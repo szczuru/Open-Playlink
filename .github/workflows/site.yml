@@ -86,6 +86,49 @@ jobs:
           path: apps/*/port/platform/vita/*.vpk
           if-no-files-found: error
 
+  # An older Linux on purpose: the program then also runs on newer ones, like SteamOS.
+  deck:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - run: apt-get update -q && apt-get install -qy --no-install-recommends make g++ pkg-config libsdl2-dev libgl-dev libgl1-mesa-dri xvfb xauth imagemagick
+      - uses: actions/checkout@v4
+      - run: make -C apps/knowledge-is-power/port/platform/deck -j4
+      - run: make -C apps/knowledge-is-power/port/platform/deck -j4 EDITION=decades
+      - run: make -C apps/hidden-agenda/port/platform/deck -j4
+      - run: make -C apps/ticket-to-ride/port/platform/deck -j4
+      - name: Start them without assets
+        env:
+          SDL_AUDIODRIVER: dummy
+          LIBGL_ALWAYS_SOFTWARE: 1
+          LANG: pl_PL.UTF-8
+        run: |
+          mkdir -p shots
+          for program in knowledge-is-power/port/platform/deck/kip knowledge-is-power/port/platform/deck/decades hidden-agenda/port/platform/deck/hidden-agenda ticket-to-ride/port/platform/deck/ticket-to-ride; do
+            name=$(basename $program)
+            mkdir -p run/$name && cp apps/$program run/$name/
+            timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" run/$name/$name --picture shots/$name-none.ppm 1
+            mkdir run/$name/data && echo '{"files":[]}' > run/$name/data/manifest.json
+            timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" run/$name/$name --keyboard --do "1 text X; 1.5 tap 210 280; 2 key Backspace; 2.5 tap 300 345" --picture shots/$name-keyboard.ppm 3
+            timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" run/$name/$name --do "1 tap 640 400; 2 key Return; 3 key Down" --picture shots/$name.ppm 4
+          done
+          for f in shots/*.ppm; do convert $f ${f%.ppm}.png && rm $f; done
+          ldd run/kip/kip | grep 'not found' && exit 1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: deck-pictures
+          path: shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deck
+          path: |
+            apps/*/port/platform/deck/kip
+            apps/*/port/platform/deck/decades
+            apps/*/port/platform/deck/hidden-agenda
+            apps/*/port/platform/deck/ticket-to-ride
+          if-no-files-found: error
+
   # GitHub often has no Mac for us. A program for iOS is built only when its code has changed; see .github/ios_programs.py.
   ios-plan:
     runs-on: ubuntu-latest
@@ -149,9 +192,9 @@ jobs:
             log.txt
 
   site:
-    needs: [test, switch, vita, ios-plan, ios]
+    needs: [test, switch, vita, deck, ios-plan, ios]
     # Without a new program for iOS the page gets the last released one.
-    if: ${{ !cancelled() && needs.test.result == 'success' && needs.switch.result == 'success' && needs.vita.result == 'success' && needs.ios-plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.switch.result == 'success' && needs.vita.result == 'success' && needs.deck.result == 'success' && needs.ios-plan.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -162,6 +205,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: vita
+          path: apps
+      - uses: actions/download-artifact@v4
+        with:
+          name: deck
           path: apps
       - env:
           GH_TOKEN: ${{ github.token }}

@@ -53,6 +53,9 @@ def code(name):
     """Skrót wszystkiego, z czego powstaje program."""
     digest = hashlib.sha256()
     for path in PROGRAMS[name][2]:
+        if path.endswith("app.json"):           # only the version goes into the program
+            digest.update(json.loads((ROOT / path).read_text(encoding="utf-8"))["version"].encode())
+            continue
         listed = run("git", "ls-tree", "-r", "HEAD", path)
         if not listed:
             sys.exit("%s: nie ma %s" % (name, path))

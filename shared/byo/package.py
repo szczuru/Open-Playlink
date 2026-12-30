@@ -13,11 +13,12 @@ import zipfile
 
 import apkverify
 
-TARGETS = ("ios", "switch", "vita")
+TARGETS = ("deck", "ios", "switch", "vita")
 
 
 class Game:
     program = ""        # name of the program and of its data folder
+    title = ""          # name of the program for the Steam Deck, which Steam shows
     package = ""
     certificate = ""
     apks = {}           # SHA-256 -> version, the releases that were studied
@@ -66,7 +67,7 @@ def convert(game, info, apk_path, extra_path, target, progress=None):
 
 
 def pack(game, apk_path, files, target, program):
-    """The finished package: a ZIP for the SD card of the Switch, a VPK for the Vita or an IPA for iOS."""
+    """The finished package: a ZIP for the SD card of the Switch, a VPK for the Vita, an IPA for iOS or a ZIP for the Steam Deck."""
     with zipfile.ZipFile(apk_path) as z:
         icon = z.read(game.icon)
     if target == "vita":
@@ -75,6 +76,9 @@ def pack(game, apk_path, files, target, program):
     if target == "ios":
         import ipa
         return ipa.pack(program, icon, files, game.program)
+    if target == "deck":
+        import deck
+        return deck.pack(program, icon, files, game.title, game.program)
     import nro
     root = "switch/" + game.program
     out = io.BytesIO()
@@ -128,7 +132,7 @@ def main(game):
             p.add_argument("--out", required=True)
             p.add_argument("--target", choices=TARGETS, default="switch")
         if name == "build":
-            p.add_argument("--program", required=True, help="zbudowany plik .nro, .vpk albo .ipa")
+            p.add_argument("--program", required=True, help="zbudowany program z port/platform/")
     args = ap.parse_args()
     try:
         info = check(game, args.apk, args.extra)

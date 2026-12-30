@@ -10,12 +10,12 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 ## Aplikacje
 
-| Aplikacja | Switch | PS Vita | iOS | New 3DS |
+| Aplikacja | Switch | PS Vita | iOS | Steam Deck |
 |---|---|---|---|---|
-| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | w planach |
-| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
-| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
-| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | w planach |
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | pierwsza wersja |
+| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 
 ## Bez plików z gier
 
@@ -46,6 +46,8 @@ Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu �
 - `dev`: to samo i porty, które czekają na wydanie. Jest tylko budowana i sprawdzana.
 
 Program na iOS wymaga Maca, a GitHubowi często ich brakuje. Dlatego jest budowany tylko po zmianie swojego kodu, a programy wydanych portów (bez plików z gier) czekają w wydaniu `ios-programs`. Gdy nowego nie uda się zbudować, strona używa ostatniego wydanego. Nową aplikację dopisz do `.github/ios_programs.py`.
+
+Program na Steam Decka to zwykły program na Linuksa (SDL2, OpenGL 2.1). Wspólna część leży w `shared/platform/deck`. Bez Decka można go obejrzeć na każdym Linuksie, a `--picture PLIK SEKUNDY` zapisuje obraz ekranu.
 
 ## Wersje
 

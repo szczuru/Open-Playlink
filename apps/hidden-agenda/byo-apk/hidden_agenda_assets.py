@@ -36,6 +36,7 @@ FLARE_TURN = 0.7        # LensFlare: value of "Green", the colour that InGame us
 
 class HiddenAgenda(kit.Game):
     program = "hidden-agenda"
+    title = "Hidden Agenda"
     package = "com.playstation.hiddenagenda"
     certificate = "73b1dc6b4e9bd52e96c4a740554b7d8733ccc0042c14d72b82b336dcac8e6bf9"
     apks = {"5641762b30a2ea3536c0267f5c8574ac21e9cc2bc217c38cdf7f2b52f3b53432": "1.07"}

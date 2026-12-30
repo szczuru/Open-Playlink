@@ -10,7 +10,8 @@ const TEXT = {
     done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (type, mb) => `Pobierz ${type} (${mb} MB)`,
     install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „$NAME” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       vita: ['Skopiuj plik VPK na konsolę z HENkaku lub h-encore i zainstaluj go w VitaShell.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
-      ios: ['Zainstaluj plik IPA programem do sideloadu, np. Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID. Potrzebny jest iOS lub iPadOS 14 albo nowszy.', 'Z darmowym Apple ID aplikację trzeba odnawiać co 7 dni. Na iOS 16 i nowszym włącz też Tryb dewelopera: Ustawienia → Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie połączy się z PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.'] },
+      ios: ['Zainstaluj plik IPA programem do sideloadu, np. Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID. Potrzebny jest iOS lub iPadOS 14 albo nowszy.', 'Z darmowym Apple ID aplikację trzeba odnawiać co 7 dni. Na iOS 16 i nowszym włącz też Tryb dewelopera: Ustawienia → Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie połączy się z PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      deck: ['W trybie pulpitu rozpakuj ZIP, np. do katalogu domowego.', 'Kliknij program w rozpakowanym folderze prawym przyciskiem i wybierz „Add to Steam” („Dodaj do Steam”). Gdyby się nie uruchamiał, zaznacz w jego właściwościach, że jest wykonywalny.', 'Wróć do trybu gry i uruchom go z biblioteki, z działu „Spoza Steam”.', 'Połącz Steam Decka i PS4 z tą samą siecią i uruchom grę na PS4.'] },
   },
   en: {
     other: 'Polski', title: 'Build a port from your own APK',
@@ -23,10 +24,11 @@ const TEXT = {
     done: 'The package is ready', failed: 'The package could not be built', save: (type, mb) => `Download ${type} (${mb} MB)`,
     install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “$NAME” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       vita: ['Copy the VPK file to a console with HENkaku or h-encore and install it in VitaShell.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
-      ios: ['Install the IPA file with a sideloading tool such as Sideloadly, AltStore or SideStore. It signs the file with your Apple ID. iOS or iPadOS 14 or newer is required.', 'With a free Apple ID the app must be refreshed every 7 days. On iOS 16 and newer also turn on Developer Mode: Settings → Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot reach the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.'] },
+      ios: ['Install the IPA file with a sideloading tool such as Sideloadly, AltStore or SideStore. It signs the file with your Apple ID. iOS or iPadOS 14 or newer is required.', 'With a free Apple ID the app must be refreshed every 7 days. On iOS 16 and newer also turn on Developer Mode: Settings → Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot reach the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.'],
+      deck: ['In Desktop Mode unpack the ZIP, for example to your home folder.', 'Right-click the program in the new folder and choose “Add to Steam”. If it does not start, mark it as executable in its properties.', 'Return to Gaming Mode and start it from the library, under “Non-Steam”.', 'Connect the Steam Deck and the PS4 to the same network and start the game on the PS4.'] },
   },
 };
-const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iOS', new3ds: 'New Nintendo 3DS' };
+const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iOS', deck: 'Steam Deck' };
 
 const $ = (id) => document.getElementById(id);
 let language = navigator.language.startsWith('pl') ? 'pl' : 'en';

@@ -21,9 +21,11 @@ Oryginał działa w pionie. Na iOS jest tak samo. Na Switchu i Vicie obraz stoi 
 | Y | trójkąt | obrót obrazu |
 | − | SELECT | adres IP PS4, na liście gier |
 
+Na Steam Decku działa to jak na Switchu: te same litery przycisków, `+` to MENU (☰), a `−` to VIEW (⧉). Do wpisywania tekstu port ma własną klawiaturę ekranową.
+
 ## Budowanie
 
-`make` w `port/platform/<platforma>`. Test ze sztuczną PS4: `port/tests/play.cpp`; polecenia są w `.github/workflows/site.yml`.
+`make` w `port/platform/<platforma>` (`switch`, `vita`, `ios`, `deck`). Test ze sztuczną PS4: `port/tests/play.cpp`; polecenia są w `.github/workflows/site.yml`.
 
 ## Czego brakuje
 

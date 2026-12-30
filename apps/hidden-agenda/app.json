@@ -10,6 +10,7 @@
     "../../shared/byo/package.py",
     "../../shared/byo/fonts.py",
     "../knowledge-is-power/byo-apk/apkverify.py",
+    "../knowledge-is-power/byo-apk/deck.py",
     "../knowledge-is-power/byo-apk/ipa.py",
     "../knowledge-is-power/byo-apk/nro.py",
     "../knowledge-is-power/byo-apk/textures.py",
@@ -33,6 +34,10 @@
       "output": "ipa",
       "status": "untested"
     },
-    "new3ds": null
+    "deck": {
+      "runtime": "port/platform/deck/hidden-agenda",
+      "output": "zip",
+      "status": "untested"
+    }
   }
 }

@@ -10,4 +10,4 @@ Używają jej porty od „Ukrytego Planu” wzwyż. „Wiedza to Potęga” pows
 | `platform/<platforma>` | program główny i `app.mk`, który dołącza Makefile portu |
 | `byo` | wspólna część narzędzi: sprawdzenie APK, składanie paczek, czcionki |
 
-Nowy port tworzy `createProgram`, `soundFiles` i `kAbout` oraz trzy krótkie pliki Makefile, jak w `apps/hidden-agenda/port/platform`.
+Nowy port tworzy `createProgram`, `soundFiles` i `kAbout` oraz krótkie pliki Makefile dla platform, jak w `apps/hidden-agenda/port/platform`.

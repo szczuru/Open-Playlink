@@ -26,6 +26,10 @@
       "steps": 232,
       "status": "untested"
     },
-    "new3ds": null
+    "deck": {
+      "runtime": "port/platform/deck/kip",
+      "output": "zip",
+      "status": "untested"
+    }
   }
 }

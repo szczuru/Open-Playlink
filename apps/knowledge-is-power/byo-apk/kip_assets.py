@@ -25,10 +25,10 @@ EDITION = editions.KIP          # decades_assets.py chooses the other one
 
 def folder(target):
     """Katalog danych aplikacji względem katalogu wyjściowego: na karcie SD, w ux0: albo w <Documents>."""
-    return {"switch": "switch/", "vita": "data/", "ios": ""}[target] + EDITION.program
+    return {"switch": "switch/", "vita": "data/", "ios": "", "deck": ""}[target] + EDITION.program
 
 
-TARGETS = ("ios", "switch", "vita")
+TARGETS = ("deck", "ios", "switch", "vita")
 CAMERAS = ("vita", "ios")       # these can take a photo, so they need what follows the player's face
 
 # Kanał czerwony tekstury pęknięć mówi, przy którym stuknięciu widać daną rysę (cztery poziomy).
@@ -159,7 +159,7 @@ def program_with_icon(apk_path, program):
 
 def build(apk_path, target, program, progress=None):
     """The finished package (bytes) with the program and the assets: a ZIP for the
-    SD card of the Switch, a VPK for the Vita or an IPA for iOS. Used by the web page."""
+    SD card of the Switch, a VPK for the Vita, an IPA for iOS or a ZIP for the Steam Deck. Used by the web page."""
     if target not in TARGETS:
         raise ValueError("brak portu na to urządzenie: " + target)
     info = apkverify.verify(apk_path, EDITION)
@@ -172,11 +172,14 @@ def build(apk_path, target, program, progress=None):
             progress(len(entries))
     manifest = manifest_of(entries, target, info)
     if target != "switch":
+        import deck
         import ipa
         import vpk
         with zipfile.ZipFile(apk_path) as z:
             icon = z.read(EDITION.icon)
         files = [(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)]
+        if target == "deck":
+            return deck.pack(program, icon, files, EDITION.title, EDITION.program)
         return vpk.pack(program, icon, files, EDITION.program, EDITION.titles) if target == "vita" else ipa.pack(program, icon, files, EDITION.program)
     root = folder(target)
     out = io.BytesIO()
@@ -244,8 +247,8 @@ def main():
                    help="przyjmij inne wydanie z prawidłowym podpisem wydawcy")
     b = sub.add_parser("build", help="złóż gotową paczkę: program, ikona i assety w jednym pliku")
     b.add_argument("apk")
-    b.add_argument("--program", required=True, help="zbudowany kip.nro, kip.vpk albo kip.ipa")
-    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch), VPK (Vita) albo IPA (iOS)")
+    b.add_argument("--program", required=True, help="zbudowany program z port/platform/")
+    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch) lub dla Steam Decka, VPK (Vita) albo IPA (iOS)")
     b.add_argument("--target", choices=sorted(TARGETS), default="switch")
     args = ap.parse_args()
     try:

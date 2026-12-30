@@ -381,8 +381,9 @@ private:
     void help() {
         const bool pl = theme_.language == "pl-PL";
         const char *a = system_.nintendo ? "A" : "X", *b = system_.nintendo ? "B" : "O", *x = system_.nintendo ? "X" : "\xE2\x96\xA1", *y = system_.nintendo ? "Y" : "\xE2\x96\xB3";
-        const char* menu = system_.nintendo ? "+" : "START";
-        const char* address = system_.nintendo ? "-" : "SELECT";
+        const bool deck = system_.device == "Steam Deck";
+        const char* menu = deck ? "MENU" : system_.nintendo ? "+" : "START";
+        const char* address = deck ? "VIEW" : system_.nintendo ? "-" : "SELECT";
         std::vector<std::pair<std::string, std::string>> rows;
         auto row = [&](const char* k, const char* polish, const char* english) { rows.push_back({k, pl ? polish : english}); };
         const char* stick = pl ? "Ga\xC5\x82ka" : "Stick";

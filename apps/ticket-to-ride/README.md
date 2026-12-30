@@ -25,11 +25,13 @@ Telefon w tej grze sam liczy całą partię: PS4 rozsyła tylko ruchy. Dlatego p
 | Y | trójkąt | mapa podczas ruchu innych graczy i powrót |
 | − | SELECT | adres IP PS4, podczas szukania gry |
 
+Na Steam Decku działa to jak na Switchu: te same litery przycisków, `+` to MENU (☰), a `−` to VIEW (⧉). Do wpisywania tekstu port ma własną klawiaturę ekranową.
+
 Trasę można zająć na dwa sposoby: dotknąć jej i wybrać zestaw kart albo przeciągnąć na nią karty z ręki.
 
 ## Budowanie
 
-`make` w `port/platform/<platforma>`. Test ze sztuczną PS4: `port/tests/play.cpp`; polecenia są w `.github/workflows/site.yml`. Z zasobami z APK ten sam test rozgrywa całe partie na wszystkich mapach.
+`make` w `port/platform/<platforma>` (`switch`, `vita`, `ios`, `deck`). Test ze sztuczną PS4: `port/tests/play.cpp`; polecenia są w `.github/workflows/site.yml`. Z zasobami z APK ten sam test rozgrywa całe partie na wszystkich mapach.
 
 ## Czego brakuje
 

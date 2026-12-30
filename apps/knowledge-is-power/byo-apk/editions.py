@@ -52,6 +52,7 @@ class Edition:
 
 class Kip(Edition):
     program = "kip"
+    title = "Knowledge is Power"
     package = "com.playstation.knowledge"
     certificate = "e40eef2863aed5965284184a06de06f7117f4b80452ce3ad0e79423d2b8a1e16"
     apks = {"b8382fe09858b5eabf953322ecefd0485db67c15c8e283ef083b89fc0e15892d": "1.5 (10508)"}
@@ -79,6 +80,7 @@ class Kip(Edition):
 
 class Decades(Edition):
     program = "decades"
+    title = "Knowledge is Power - Decades"
     package = "com.playstation.kipdecades"
     certificate = "a5e0f7aabb027c465b578bdd57bf6f93afd34a1a07ed7dd38c303a145bf5e62d"
     apks = {"877c21a0baf6e88d526acff64683746259f359a432434291b1cea5c8f629a60e": "1.4 (10404)"}

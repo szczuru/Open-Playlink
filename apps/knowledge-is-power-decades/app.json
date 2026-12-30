@@ -26,6 +26,10 @@
       "steps": 201,
       "status": "untested"
     },
-    "new3ds": null
+    "deck": {
+      "runtime": "../knowledge-is-power/port/platform/deck/decades",
+      "output": "zip",
+      "status": "untested"
+    }
   }
 }
