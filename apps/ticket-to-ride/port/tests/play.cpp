@@ -358,8 +358,9 @@ static bool alike(const Game& a, const Game& b) {
 // --- without files ----------------------------------------------------------
 
 static std::shared_ptr<const Map> square() {
-    // Nine cities in rows of three, a route between any two neighbours.
-    std::string s = R"({"global":{"largeboard":{"width":300,"height":300},"trains":12,"cardstart":4,"ticketstart_short":3,"ticketminstart":2,"ticketmin":1,"ticket":3,"lococard":true,"deck":{"quantity":[)";
+    // Nine cities in rows of three, a route between any two neighbours. So few trains that three players cannot take every
+    // route before somebody runs out: a full board with no cards left would never end.
+    std::string s = R"({"global":{"largeboard":{"width":300,"height":300},"trains":8,"cardstart":4,"ticketstart_short":3,"ticketminstart":2,"ticketmin":1,"ticket":3,"lococard":true,"deck":{"quantity":[)";
     for (const char* c : {"red", "green", "blue", "white", "black", "orange", "purple", "yellow", "loco"}) s += std::string("{\"color\":\"") + c + "\",\"quantity\":10},";
     s.back() = ']';
     s += "}},\"city\":[";
@@ -440,6 +441,7 @@ static void protocol() {
     for (int i = 0; i < 100 && !ps4.game->finished(); ++i) run(2);
     run(1);
     CHECK(ps4.game->finished() && mine->finished() && alike(*mine, *ps4.game) && !ps4.bad && !wrong);
+    if (!mine->finished() || !ps4.game->finished()) return;
     for (int i = 0; i < mine->players(); ++i) CHECK(mine->results()[i].score == ps4.game->results()[i].score);
     // Broken packets must do no harm.
     link.ended();
@@ -753,6 +755,7 @@ static void screens(const std::string& data, const std::string& out, const std::
 
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc == 2) srand((unsigned)atoi(argv[1]));           // another game
     if (argc < 4) protocol();
     else if (!strcmp(argv[3], "maps")) maps(argv[1], argv[2], argc > 4 ? atoi(argv[4]) : 0, argc > 5 ? atoi(argv[5]) : 1);
     else screens(argv[1], argv[2], argv[3]);
