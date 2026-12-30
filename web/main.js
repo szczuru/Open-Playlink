@@ -8,8 +8,8 @@ const TEXT = {
     version: 'Wersja', loading: 'Pobieram narzędzie…', loadingNote: 'Za pierwszym razem to kilkanaście MB.',
     checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => `Plik ${a} z ${b}`,
     done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (type, mb) => `Pobierz ${type} (${mb} MB)`,
-    install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „Knowledge is Power” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
-      vita: ['Skopiuj plik VPK na konsolę z HENkaku lub h-encore i zainstaluj go w VitaShell.', 'Uruchom „Knowledge is Power” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+    install: { switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Uruchom „$NAME” z Homebrew Menu.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      vita: ['Skopiuj plik VPK na konsolę z HENkaku lub h-encore i zainstaluj go w VitaShell.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       ios: ['Zainstaluj plik IPA programem do sideloadu, np. Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID. Potrzebny jest iOS lub iPadOS 14 albo nowszy.', 'Z darmowym Apple ID aplikację trzeba odnawiać co 7 dni. Na iOS 16 i nowszym włącz też Tryb dewelopera: Ustawienia → Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie połączy się z PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.'] },
   },
   en: {
@@ -21,8 +21,8 @@ const TEXT = {
     version: 'Version', loading: 'Downloading the tool…', loadingNote: 'The first time this is a dozen or so MB.',
     checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => `File ${a} of ${b}`,
     done: 'The package is ready', failed: 'The package could not be built', save: (type, mb) => `Download ${type} (${mb} MB)`,
-    install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “Knowledge is Power” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
-      vita: ['Copy the VPK file to a console with HENkaku or h-encore and install it in VitaShell.', 'Start “Knowledge is Power” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+    install: { switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Start “$NAME” from the Homebrew Menu.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+      vita: ['Copy the VPK file to a console with HENkaku or h-encore and install it in VitaShell.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       ios: ['Install the IPA file with a sideloading tool such as Sideloadly, AltStore or SideStore. It signs the file with your Apple ID. iOS or iPadOS 14 or newer is required.', 'With a free Apple ID the app must be refreshed every 7 days. On iOS 16 and newer also turn on Developer Mode: Settings → Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot reach the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.'] },
   },
 };
@@ -75,7 +75,7 @@ function draw() {
     $('download').href = link;
     $('download').download = state.name;
     $('download').textContent = t.save(state.output.toUpperCase(), Math.ceil(state.size / 1e6));
-    $('install').innerHTML = t.install[state.target].map((s) => `<li>${s}</li>`).join('');
+    $('install').innerHTML = t.install[state.target].map((s) => `<li>${s.replace('$NAME', state.app)}</li>`).join('');
   }
 }
 
@@ -114,7 +114,7 @@ $('form').addEventListener('submit', (e) => {
   worker.onmessage = ({ data }) => {
     if (data.kind === 'done') {
       link = URL.createObjectURL(data.zip);
-      finish({ kind: 'done', size: data.zip.size, target: device, output, name: `${chosen.id}-${device}-${chosen.version}.${output}` });
+      finish({ kind: 'done', size: data.zip.size, target: device, output, app: chosen.name, name: `${chosen.id}-${device}-${chosen.version}.${output}` });
     } else if (data.kind === 'failed') finish(data);
     else show({ ...data, steps: chosen.targets[device].steps ?? chosen.steps });
   };

@@ -1,0 +1,385 @@
+#include "painter.hpp"
+
+#include "../../apps/knowledge-is-power/port/core/text.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <sys/stat.h>
+
+#define STBTT_STATIC
+#define STB_TRUETYPE_IMPLEMENTATION
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STBI_NO_FAILURE_STRINGS
+#define STBI_NO_THREAD_LOCALS
+#define STB_IMAGE_IMPLEMENTATION
+#define STB_IMAGE_STATIC
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#pragma GCC diagnostic ignored "-Wunused-value"
+#endif
+#include "../../apps/knowledge-is-power/port/third_party/stb_image.h"
+#include "../../apps/knowledge-is-power/port/third_party/stb_truetype.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+namespace playlink {
+
+bool readFile(const std::string& path, std::vector<uint8_t>& out) {
+    FILE* f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    const long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    out.resize(n > 0 ? (size_t)n : 0);
+    const bool ok = n >= 0 && fread(out.data(), 1, out.size(), f) == out.size();
+    fclose(f);
+    return ok;
+}
+
+bool writeFile(const std::string& path, const std::string& text) {
+    FILE* f = fopen(path.c_str(), "wb");
+    if (!f) {
+        const std::string folder = path.substr(0, path.find_last_of('/'));
+#ifdef _WIN32
+        mkdir(folder.c_str());
+#else
+        mkdir(folder.c_str(), 0777);
+#endif
+        f = fopen(path.c_str(), "wb");
+    }
+    if (!f) return false;
+    const bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+    return fclose(f) == 0 && ok;
+}
+
+bool Matrix::invert(Matrix& o) const {
+    const float det = a * d - b * c;
+    if (std::fabs(det) < 1e-9f) return false;
+    o = {d / det, -b / det, -c / det, a / det, 0, 0};
+    o.tx = -(o.a * tx + o.c * ty);
+    o.ty = -(o.b * tx + o.d * ty);
+    return true;
+}
+
+Matrix Matrix::turn(float r) { const float c = std::cos(r), s = std::sin(r); return {c, s, -s, c, 0, 0}; }
+
+uint32_t faded(uint32_t colour, float alpha) {
+    alpha = std::clamp(alpha, 0.f, 1.f);
+    return (colour & 0xFFFFFF) | (uint32_t)((colour >> 24) * alpha + 0.5f) << 24;
+}
+
+// --- pictures ---------------------------------------------------------------
+
+struct Painter::Font { std::string file; std::vector<uint8_t> data; stbtt_fontinfo info{}; int fallback = -1; bool loaded = false, good = false; float em = 1, up = 0.9f, down = 0.2f; };
+
+Painter::Painter(Gpu& gpu, std::string pictures, size_t memory) : gpu_(gpu), folder_(std::move(pictures)), memory_(memory) {}
+Painter::~Painter() {
+    for (auto& p : pictures_) if (p.second.p.texture) gpu_.release(p.second.p.texture);
+    for (auto& p : pages_) gpu_.release(p.texture);
+    if (white_) gpu_.release(white_);
+}
+
+void Painter::begin(int w, int h) {
+    width_ = (float)w;
+    height_ = (float)h;
+    ++frame_;
+    clips_.clear();
+    batch_.clear();
+    if (pages_.size() > 8) {            // letters of sizes that are long gone
+        for (auto& p : pages_) gpu_.release(p.texture);
+        pages_.clear();
+        glyphs_.clear();
+    }
+}
+
+void Painter::makeRoom(size_t bytes) {
+    while (memory_ && used_ + bytes > memory_) {
+        auto oldest = pictures_.end();
+        for (auto i = pictures_.begin(); i != pictures_.end(); ++i)
+            if (i->second.p.texture && !i->second.kept && i->second.used < frame_ - 2 && (oldest == pictures_.end() || i->second.used < oldest->second.used)) oldest = i;
+        if (oldest == pictures_.end()) return;
+        gpu_.release(oldest->second.p.texture);
+        used_ -= (size_t)oldest->second.p.w * oldest->second.p.h * 4;
+        pictures_.erase(oldest);
+    }
+}
+
+Picture Painter::picture(const std::string& name) {
+    if (name.empty()) return white();
+    auto found = pictures_.find(name);
+    if (found != pictures_.end()) { found->second.used = frame_; return found->second.p; }
+    Stored s;
+    s.used = frame_;
+    std::vector<uint8_t> file;
+    int w = 0, h = 0, n = 0;
+    if (readFile(folder_ + name, file)) {
+        if (uint8_t* px = stbi_load_from_memory(file.data(), (int)file.size(), &w, &h, &n, 4)) {
+            makeRoom((size_t)w * h * 4);
+            s.p = {gpu_.create(w, h, (const uint32_t*)px, w), w, h};
+            if (s.p.texture) used_ += (size_t)w * h * 4;
+            stbi_image_free(px);
+        }
+    }
+    return pictures_[name] = s, s.p;
+}
+
+Picture Painter::keep(const std::string& name, int w, int h, const uint32_t* px) {
+    auto& s = pictures_[name];
+    if (s.p.texture) { flush(); gpu_.release(s.p.texture); used_ -= (size_t)s.p.w * s.p.h * 4; }
+    s = {};
+    s.p = {gpu_.create(w, h, px, w), w, h};
+    if (s.p.texture) used_ += (size_t)w * h * 4;
+    s.kept = true;
+    return s.p;
+}
+
+Picture Painter::white() {
+    if (!white_) { uint32_t px[64]; std::fill_n(px, 64, 0xFFFFFFFFu); white_ = gpu_.create(8, 8, px, 8); }
+    return {white_, 8, 8};
+}
+
+// --- triangles --------------------------------------------------------------
+
+void Painter::clip(const Rect& r) {
+    const Rect o = clipped();
+    Rect n;
+    n.x = std::max(o.x, r.x);
+    n.y = std::max(o.y, r.y);
+    n.w = std::max(0.f, std::min(o.right(), r.right()) - n.x);
+    n.h = std::max(0.f, std::min(o.bottom(), r.bottom()) - n.y);
+    clips_.push_back(n);
+}
+
+void Painter::unclip() { if (!clips_.empty()) clips_.pop_back(); }
+
+void Painter::flush() {
+    if (!batch_.empty()) gpu_.triangles(texture_, batch_.data(), (int)batch_.size(), tint_, light_);
+    batch_.clear();
+}
+
+void Painter::quad(int texture, const Matrix& m, const Rect& to, const Rect& from, uint32_t tint, bool light) {
+    if (!texture || !(tint >> 24) || to.w == 0 || to.h == 0) return;
+    using V = Gpu::Vertex;
+    V poly[12];
+    int n = 4;
+    for (int i = 0; i < 4; ++i) {
+        const float px = i == 1 || i == 2, py = i > 1;
+        const Vec p = m(to.x + px * to.w, to.y + py * to.h);
+        poly[i] = {p.x, p.y, from.x + px * from.w, from.y + py * from.h};
+    }
+    const Rect c = clipped();
+    if (c.w <= 0 || c.h <= 0) return;
+    float x0 = poly[0].x, x1 = x0, y0 = poly[0].y, y1 = y0;
+    for (int i = 1; i < 4; ++i) { x0 = std::min(x0, poly[i].x); x1 = std::max(x1, poly[i].x); y0 = std::min(y0, poly[i].y); y1 = std::max(y1, poly[i].y); }
+    if (x1 <= c.x || y1 <= c.y || x0 >= c.right() || y0 >= c.bottom()) return;
+    if (x0 < c.x || y0 < c.y || x1 > c.right() || y1 > c.bottom()) {
+        for (int side = 0; side < 4 && n > 2; ++side) {
+            auto inside = [&](const V& v) { return side == 0 ? v.x - c.x : side == 1 ? c.right() - v.x : side == 2 ? v.y - c.y : c.bottom() - v.y; };
+            V out[12];
+            int k = 0;
+            for (int i = 0; i < n; ++i) {
+                const V &p = poly[i], &q = poly[(i + 1) % n];
+                const float a = inside(p), b = inside(q);
+                if (a >= 0) out[k++] = p;
+                if ((a >= 0) != (b >= 0)) {
+                    const float t = a / (a - b);
+                    out[k++] = {p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, p.u + (q.u - p.u) * t, p.v + (q.v - p.v) * t};
+                }
+            }
+            std::copy_n(out, n = k, poly);
+        }
+        if (n < 3) return;
+    }
+    if (texture != texture_ || tint != tint_ || light != light_ || batch_.size() > 3000) flush();
+    texture_ = texture;
+    tint_ = tint;
+    light_ = light;
+    for (int i = 1; i + 1 < n; ++i) { batch_.push_back(poly[0]); batch_.push_back(poly[i]); batch_.push_back(poly[i + 1]); }
+}
+
+void Painter::image(const Picture& p, const Matrix& m, const Rect& to, uint32_t tint, const Rect& from, bool light) { quad(p.texture, m, to, from, tint, light); }
+
+void Painter::box(const Picture& p, const Matrix& m, const Rect& to, const float margin[4], float w, float h, uint32_t tint, bool middle) {
+    // Too small for its corners: they shrink together.
+    const float left = margin[0] * w, right = margin[2] * w, top = margin[1] * h, bottom = margin[3] * h;
+    const float kx = left + right > to.w ? to.w / (left + right) : 1, ky = top + bottom > to.h ? to.h / (top + bottom) : 1;
+    const float x[4] = {to.x, to.x + left * kx, to.right() - right * kx, to.right()}, y[4] = {to.y, to.y + top * ky, to.bottom() - bottom * ky, to.bottom()};
+    const float u[4] = {0, margin[0], 1 - margin[2], 1}, v[4] = {0, margin[1], 1 - margin[3], 1};
+    for (int j = 0; j < 3; ++j)
+        for (int i = 0; i < 3; ++i)
+            if (middle || i != 1 || j != 1) quad(p.texture, m, {x[i], y[j], x[i + 1] - x[i], y[j + 1] - y[j]}, {u[i], v[j], u[i + 1] - u[i], v[j + 1] - v[j]}, tint, false);
+}
+
+// --- texts ------------------------------------------------------------------
+
+static constexpr int kPage = 512;
+
+int Painter::font(const std::string& file, int fallback) {
+    auto f = std::make_unique<Font>();
+    f->file = file;
+    f->fallback = fallback;
+    fonts_.push_back(std::move(f));
+    return (int)fonts_.size() - 1;
+}
+
+// The font that has the letter; big ones for other scripts are read only when such a letter turns up.
+Painter::Font* Painter::use(int& font, char32_t c) {
+    Font* first = nullptr;
+    int number = -1;
+    for (int i = font; i >= 0 && i < (int)fonts_.size(); i = fonts_[i]->fallback) {
+        Font& f = *fonts_[i];
+        if (!f.loaded) {
+            f.loaded = true;
+            f.good = readFile(f.file, f.data) && stbtt_InitFont(&f.info, f.data.data(), 0);
+            if (f.good) {
+                int up, down, gap;
+                stbtt_GetFontVMetrics(&f.info, &up, &down, &gap);
+                f.em = stbtt_ScaleForMappingEmToPixels(&f.info, 1);
+                f.up = up * f.em;
+                f.down = -down * f.em;
+            }
+        }
+        if (!f.good) continue;
+        if (!first) { first = &f; number = i; }
+        if (stbtt_FindGlyphIndex(&f.info, (int)c)) { font = i; return &f; }
+    }
+    if (first) font = number;
+    return first;
+}
+
+float Painter::ascent(int font, float size) { Font* f = use(font, 'x'); return (f ? f->up : 0.9f) * size; }
+float Painter::lineHeight(int font, float size) { Font* f = use(font, 'x'); return (f ? f->up + f->down : 1.1f) * size; }
+
+float Painter::advance(int font, char32_t c) {
+    Font* f = use(font, c);
+    if (!f) return 0;
+    int step, bearing;
+    stbtt_GetCodepointHMetrics(&f->info, (int)c, &step, &bearing);
+    return step * f->em;
+}
+
+static std::u32string decode(const std::string& s) {
+    std::u32string out;
+    const std::u16string u = kip::toUtf16(s);
+    for (size_t i = 0; i < u.size(); ++i) {
+        char32_t c = u[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < u.size()) c = 0x10000 + ((c - 0xD800) << 10) + (u[++i] - 0xDC00);
+        if (c != '\r') out.push_back(c);
+    }
+    return out;
+}
+
+static bool broad(char32_t c) { return (c >= 0x2E80 && c < 0xA4D0) || (c >= 0xF900 && c < 0xFB00) || (c >= 0xFF00 && c < 0xFFE0) || c >= 0x20000; }
+
+std::vector<Painter::Line> Painter::lay(int font, float size, const std::string& text, float wrap) {
+    std::vector<Line> lines;
+    Line now;
+    size_t space = 0;               // letters up to the last place where the line may break
+    float width = 0, before = 0;    // the whole line; up to that place
+    auto finish = [&] { now.width = width; lines.push_back(now); now = {}; width = 0; space = 0; };
+    for (char32_t c : decode(text)) {
+        if (c == '\n') { finish(); continue; }
+        const float step = advance(font, c) * size;
+        if (wrap > 0 && width + step > wrap + 0.01f && c != ' ' && !now.text.empty()) {
+            if (broad(c)) { finish(); }
+            else {
+                if (!space) { space = now.text.size(); before = width; }       // a word longer than the line
+                std::u32string rest = now.text.substr(space);
+                float restWidth = 0;
+                for (char32_t r : rest) restWidth += advance(font, r) * size;
+                now.text.resize(space);
+                while (!now.text.empty() && now.text.back() == ' ') { now.text.pop_back(); before -= advance(font, ' ') * size; }
+                width = before;
+                finish();
+                now.text = rest;
+                width = restWidth;
+            }
+        }
+        now.text.push_back(c);
+        width += step;
+        if (c == ' ' || c == '-' || broad(c)) { space = now.text.size(); before = width; }
+    }
+    finish();
+    return lines;
+}
+
+const Painter::Glyph& Painter::glyph(int font, char32_t c, int px) {
+    const uint64_t key = (uint64_t)c << 24 | (uint64_t)(font & 255) << 16 | (uint64_t)(px & 0xFFFF);
+    auto found = glyphs_.find(key);
+    if (found != glyphs_.end()) return found->second;
+    Glyph g;
+    Font* f = use(font, c);
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    const float scale = f ? f->em * px : 0;
+    if (f) stbtt_GetCodepointBitmapBox(&f->info, (int)c, scale, scale, &x0, &y0, &x1, &y1);
+    const int w = x1 - x0, h = y1 - y0;
+    if (w > 0 && h > 0 && w < kPage - 2 && h < kPage - 2) {
+        if (pages_.empty() || (pages_.back().x + w + 1 > kPage && pages_.back().y + pages_.back().row + h + 2 > kPage) || pages_.back().y + h + 1 > kPage) {
+            std::vector<uint32_t> blank((size_t)kPage * kPage, 0x00FFFFFF);
+            pages_.push_back({gpu_.create(kPage, kPage, blank.data(), kPage)});
+        }
+        Page& p = pages_.back();
+        if (p.x + w + 1 > kPage) { p.x = 1; p.y += p.row + 1; p.row = 0; }
+        std::vector<uint8_t> grey((size_t)w * h);
+        stbtt_MakeCodepointBitmap(&f->info, grey.data(), w, h, w, scale, scale, (int)c);
+        std::vector<uint32_t> px32(grey.size());
+        for (size_t i = 0; i < grey.size(); ++i) px32[i] = 0x00FFFFFF | (uint32_t)grey[i] << 24;
+        if (p.texture) gpu_.update(p.texture, p.x, p.y, w, h, px32.data(), w);
+        g.page = (int)pages_.size() - 1;
+        g.u0 = (float)p.x / kPage; g.v0 = (float)p.y / kPage;
+        g.u1 = (float)(p.x + w) / kPage; g.v1 = (float)(p.y + h) / kPage;
+        g.x = (float)x0; g.y = (float)y0; g.w = (float)w; g.h = (float)h;
+        p.x += w + 1;
+        p.row = std::max(p.row, h);
+    }
+    return glyphs_[key] = g;
+}
+
+void Painter::line(int font, float size, const std::u32string& text, const Matrix& m, float x, float baseline, uint32_t colour) {
+    // Letters are drawn at the size that they have on the screen, in coarser steps when they are large.
+    const float real = size * std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
+    if (real < 1) return;
+    int px = std::max(1, (int)(real + 0.5f));
+    if (px > 60) px = (px + 2) / 4 * 4;
+    if (px > 240) px = 240;
+    const float k = size / px;
+    // Upright letters stand on whole pixels.
+    const bool upright = std::fabs(m.b) < 1e-4f && std::fabs(m.c) < 1e-4f && m.a > 0 && m.d > 0, exact = upright && std::fabs(real - px) < 0.51f;
+    for (char32_t c : text) {
+        const Glyph g = glyph(font, c, px);
+        if (g.page >= 0) {
+            Rect to{x + g.x * k, baseline + g.y * k, g.w * k, g.h * k};
+            if (exact) {
+                const Vec p = m(x, baseline);
+                const Matrix one = Matrix::move(std::floor(p.x + 0.5f), std::floor(p.y + 0.5f));
+                quad(pages_[g.page].texture, one, {g.x, g.y, g.w, g.h}, {g.u0, g.v0, g.u1 - g.u0, g.v1 - g.v0}, colour, false);
+            } else quad(pages_[g.page].texture, m, to, {g.u0, g.v0, g.u1 - g.u0, g.v1 - g.v0}, colour, false);
+        }
+        x += advance(font, c) * size;
+    }
+}
+
+void Painter::text(int font, float size, const std::string& s, const Matrix& m, const Rect& to, uint32_t colour, Align align, bool wrap) {
+    float y = to.y + ascent(font, size);
+    const float step = lineHeight(font, size);
+    for (auto& l : lay(font, size, s, wrap ? to.w : 0)) {
+        const float free = to.w - l.width;
+        line(font, size, l.text, m, to.x + (align == Align::Left ? 0 : align == Align::Centre ? free / 2 : free), y, colour);
+        y += step;
+    }
+}
+
+Vec Painter::measure(int font, float size, const std::string& s, float wrap) {
+    Vec out;
+    for (auto& l : lay(font, size, s, wrap)) { out.x = std::max(out.x, l.width); out.y += lineHeight(font, size); }
+    return out;
+}
+
+} // namespace playlink

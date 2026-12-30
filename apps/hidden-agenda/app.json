@@ -1,0 +1,38 @@
+{
+  "id": "hidden-agenda",
+  "name": "Hidden Agenda",
+  "localName": "Ukryty Plan",
+  "version": "1.0",
+  "package": "com.playstation.hiddenagenda",
+  "apkVersion": "1.07",
+  "tool": "byo-apk",
+  "shared": [
+    "../../shared/byo/package.py",
+    "../../shared/byo/fonts.py",
+    "../knowledge-is-power/byo-apk/apkverify.py",
+    "../knowledge-is-power/byo-apk/ipa.py",
+    "../knowledge-is-power/byo-apk/nro.py",
+    "../knowledge-is-power/byo-apk/textures.py",
+    "../knowledge-is-power/byo-apk/vpk.py"
+  ],
+  "module": "hidden_agenda_assets",
+  "steps": 145,
+  "targets": {
+    "switch": {
+      "runtime": "port/platform/switch/hidden-agenda.nro",
+      "output": "zip",
+      "status": "untested"
+    },
+    "vita": {
+      "runtime": "port/platform/vita/hidden-agenda.vpk",
+      "output": "vpk",
+      "status": "untested"
+    },
+    "ios": {
+      "runtime": "port/platform/ios/hidden-agenda.ipa",
+      "output": "ipa",
+      "status": "untested"
+    },
+    "new3ds": null
+  }
+}

@@ -1,0 +1,73 @@
+// What a port is to the platforms (shared/platform) and what they are to it.
+#pragma once
+#include "../../apps/knowledge-is-power/port/core/transport.hpp"
+#include "../../apps/knowledge-is-power/port/platform/common/gpu.hpp"
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace playlink {
+
+using kip::Gpu;
+using kip::IUdp;
+
+struct System {
+    std::string data, saves;            // folders, ending with a slash: files made from the user's APK; settings and log
+    int width = 0, height = 0;          // of the picture, in pixels
+    bool phone = false;                 // a phone: its own way of holding, no buttons
+    bool nintendo = false;              // names of the buttons
+    std::string device, language;       // like "pl" or "en-us"
+    uint32_t ip = 0, mask = 0;          // of the network, in host order; 0 when unknown
+    std::function<void(void*, size_t)> random;
+    size_t pictureMemory = 0;           // most bytes that pictures may take
+    float safeTop = 0, safeBottom = 0;  // of a phone: hidden by its camera and its corners
+};
+
+// Everything that a program can be heard with; made by the platform.
+struct Sound {
+    virtual ~Sound() = default;
+    virtual void play(const std::string& name, float volume, bool loop) = 0;
+    virtual void stop(const std::string& name) = 0;
+    virtual void stopAll() = 0;
+};
+
+enum class Button { Accept, Back, Menu, Extra, View, Address, LeftShoulder, RightShoulder, Up, Down, Left, Right };
+
+struct TextRequest { std::string title, initial; int maxLength = 0; bool address = false; };
+
+struct Program {
+    virtual ~Program() = default;
+    virtual void update(double now) = 0;                    // once per picture
+    virtual void network(double now) = 0;                   // instead of update while the keyboard of the system is open
+    virtual void draw() = 0;
+    virtual void touch(int finger, bool down, float x, float y) = 0;        // pixels; also moves of a finger that is down
+    virtual void stick(float x, float y, float dt) = 0;     // -1..1
+    virtual void button(Button b, bool down) = 0;
+    virtual bool textWanted(TextRequest& r) = 0;            // true once per request
+    virtual void entered(const std::string& text, bool ok) = 0;
+    virtual void resized(System&) {}                        // also when the address in the network has changed
+    virtual void wake() {}                                  // the device has slept: its sockets are gone
+    virtual bool playing() const = 0;                       // connected: the device must stay awake
+    virtual bool quitting() const = 0;
+    virtual void leave() = 0;                               // the program is being closed
+};
+
+struct About {
+    const char* folder;                 // of the data and of the settings
+    const char* title;
+    bool portrait;                      // how a phone is held
+};
+extern const About kAbout;
+
+struct Machine { System& system; Gpu& gpu; Sound& sound; std::function<std::unique_ptr<IUdp>()> socket; };
+std::unique_ptr<Program> createProgram(const Machine& m);
+// Names and files of all sounds; asked for before the program starts.
+std::vector<std::pair<std::string, std::string>> soundFiles(const System& s);
+
+bool readFile(const std::string& path, std::vector<uint8_t>& out);
+bool writeFile(const std::string& path, const std::string& text);       // makes the folder when needed
+
+} // namespace playlink

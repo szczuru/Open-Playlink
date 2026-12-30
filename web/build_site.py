@@ -23,7 +23,9 @@ def main():
         files = out / "apps" / app["id"]
         (files / "tool").mkdir(parents=True, exist_ok=True)
         app["files"] = []
-        for source in sorted((path.parent / app.pop("tool")).glob("*.py")):
+        # The tool of the app and the files it shares with others, all in one folder.
+        sources = sorted((path.parent / app.pop("tool")).glob("*.py")) + [path.parent / name for name in app.pop("shared", [])]
+        for source in sources:
             if not source.name.startswith("test_"):
                 shutil.copy(source, files / "tool" / source.name)
                 app["files"].append(source.name)

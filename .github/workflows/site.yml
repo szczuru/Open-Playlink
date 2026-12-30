@@ -39,6 +39,13 @@ jobs:
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r byo-apk/requirements.txt
           /tmp/venv/bin/python byo-apk/test_package.py
+      - name: Hidden Agenda with a made-up PS4
+        working-directory: .
+        run: |
+          kip=apps/knowledge-is-power/port/core
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address apps/hidden-agenda/port/tests/play.cpp apps/hidden-agenda/port/core/*.cpp \
+            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp -o /tmp/play
+          /tmp/play
 
   switch:
     runs-on: ubuntu-latest
@@ -47,10 +54,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4
       - run: make -C apps/knowledge-is-power/port/platform/switch -j4 EDITION=decades
+      - run: make -C apps/hidden-agenda/port/platform/switch -j4
       - uses: actions/upload-artifact@v4
         with:
-          name: knowledge-is-power-switch
-          path: apps/knowledge-is-power/port/platform/switch/*.nro
+          name: switch
+          path: apps/*/port/platform/switch/*.nro
           if-no-files-found: error
 
   vita:
@@ -60,10 +68,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4
       - run: make -C apps/knowledge-is-power/port/platform/vita -j4 EDITION=decades
+      - run: make -C apps/hidden-agenda/port/platform/vita -j4
       - uses: actions/upload-artifact@v4
         with:
-          name: knowledge-is-power-vita
-          path: apps/knowledge-is-power/port/platform/vita/*.vpk
+          name: vita
+          path: apps/*/port/platform/vita/*.vpk
           if-no-files-found: error
 
   ios:
@@ -72,10 +81,11 @@ jobs:
       - uses: actions/checkout@v4
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4
       - run: make -C apps/knowledge-is-power/port/platform/ios -j4 EDITION=decades
+      - run: make -C apps/hidden-agenda/port/platform/ios -j4
       - uses: actions/upload-artifact@v4
         with:
-          name: knowledge-is-power-ios
-          path: apps/knowledge-is-power/port/platform/ios/*.ipa
+          name: ios
+          path: apps/*/port/platform/ios/*.ipa
           if-no-files-found: error
 
   # Starts the app in the simulator, without assets, and keeps a picture of it. The page does not wait for this.
@@ -114,16 +124,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: knowledge-is-power-switch
-          path: apps/knowledge-is-power/port/platform/switch
+          name: switch
+          path: apps
       - uses: actions/download-artifact@v4
         with:
-          name: knowledge-is-power-vita
-          path: apps/knowledge-is-power/port/platform/vita
+          name: vita
+          path: apps
       - uses: actions/download-artifact@v4
         with:
-          name: knowledge-is-power-ios
-          path: apps/knowledge-is-power/port/platform/ios
+          name: ios
+          path: apps
       - run: python3 web/build_site.py _site
       - uses: actions/upload-pages-artifact@v3
         with:
