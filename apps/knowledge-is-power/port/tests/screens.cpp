@@ -377,7 +377,7 @@ int main(int argc, char** argv) {
     if (original) for (const char* avatar : {"cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"}) {
         PhotoFilter filter(canvas, avatar);
         std::vector<uint32_t> grey((size_t)Camera::kSize * Camera::kSize, 0x808080);
-        filter.apply(grey);
+        filter.apply(grey, Camera::kSize);
         size_t changed = 0, clear = 0;
         for (size_t i = 0; i < grey.size(); ++i) { changed += (grey[i] & 0xFFFFFF) != 0x808080; clear += grey[i] >> 24 != 255; }
         CHECK(filter.present() && changed > grey.size() / 2 && !clear);
@@ -388,7 +388,7 @@ int main(int argc, char** argv) {
         FaceProps props(files, avatar);
         const std::vector<uint32_t> plain((size_t)Camera::kSize * Camera::kSize, 0xFF808080);
         std::vector<uint32_t> picture = plain;
-        for (int i = 0; i < 3; ++i) props.apply(picture, Camera::kSize);
+        for (int i = 0; i < 20; ++i) { props.follow(picture, Camera::kSize); props.draw(picture, Camera::kSize); }
         CHECK(picture == plain);
     }
     wire::Bytes model;
