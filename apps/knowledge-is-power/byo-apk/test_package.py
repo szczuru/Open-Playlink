@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test pakowania na Switcha, Vitę i iOS, bez APK: python test_package.py [plik.nro]"""
+"""Test pakowania na Switcha, Vitę, iOS i Steam Decka, bez APK: python test_package.py [plik.nro]"""
 import io
 import struct
 import sys
@@ -7,6 +7,7 @@ import zipfile
 
 from PIL import Image
 
+import deck
 import editions
 import ipa
 import nro
@@ -93,6 +94,17 @@ def main():
     except ValueError:
         pass
     print("pakiet IPA: OK")
+
+    made = zipfile.ZipFile(io.BytesIO(deck.pack(b"\x7fELF program", png.getvalue(), [("tex/a.png", b"a")], "Some Game", "kip")))
+    assert made.testzip() is None and sorted(made.namelist()) == ["Some Game/" + n for n in ("README.txt", "Some Game", "data/tex/a.png", "icon.png")]
+    assert made.getinfo("Some Game/Some Game").external_attr >> 16 == 0o100755 and made.getinfo("Some Game/icon.png").external_attr >> 16 == 0o100644
+    assert "Open-Playlink/kip/" in made.read("Some Game/README.txt").decode()
+    try:
+        deck.pack(png_zip(), png.getvalue(), [], "Some Game", "kip")
+        raise AssertionError("przyjęto plik, który nie jest programem")
+    except ValueError:
+        pass
+    print("paczka na Steam Decka: OK")
 
 
 if __name__ == "__main__":
