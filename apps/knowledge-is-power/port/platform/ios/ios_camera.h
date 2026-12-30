@@ -1,6 +1,6 @@
 // The front camera of iOS devices for the photo of the player.
 #pragma once
-#include "../common/photo.hpp"
+#include "../common/camera.hpp"
 
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
@@ -26,8 +26,12 @@ public:
     __weak UIView* view = nil;          // tells which way up the screen is
 private:
     AVCaptureVideoOrientation current() const {
-        return view.window.windowScene.interfaceOrientation == UIInterfaceOrientationLandscapeLeft ? AVCaptureVideoOrientationLandscapeLeft
-                                                                                                    : AVCaptureVideoOrientationLandscapeRight;
+        switch (view.window.windowScene.interfaceOrientation) {
+        case UIInterfaceOrientationLandscapeLeft: return AVCaptureVideoOrientationLandscapeLeft;
+        case UIInterfaceOrientationPortrait: return AVCaptureVideoOrientationPortrait;
+        case UIInterfaceOrientationPortraitUpsideDown: return AVCaptureVideoOrientationPortraitUpsideDown;
+        default: return AVCaptureVideoOrientationLandscapeRight;
+        }
     }
     KipCameraFeed* feed_ = [KipCameraFeed new];
     AVCaptureVideoOrientation orientation_ = AVCaptureVideoOrientationLandscapeRight;

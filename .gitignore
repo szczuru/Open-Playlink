@@ -19,6 +19,7 @@ build/
 /apps/hidden-agenda/port/platform/deck/hidden-agenda
 /apps/ticket-to-ride/port/platform/deck/ticket-to-ride
 /apps/planet-of-the-apes/port/platform/deck/planet-of-the-apes
+/apps/frantics/port/platform/deck/frantics
 build-*/
 *.map
 /_site/

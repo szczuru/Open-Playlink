@@ -12,6 +12,7 @@ using namespace playlink;
 
 const char* const kFolder = KIP_DATA;
 const char* const kTitle = kip::kGameName;
+const bool kMotion = false;
 
 static double seconds() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 

@@ -5,6 +5,7 @@
 
 #import <AVFoundation/AVFoundation.h>
 #import <AudioToolbox/AudioToolbox.h>
+#import <CoreMotion/CoreMotion.h>
 #import <UIKit/UIKit.h>
 
 #include <arpa/inet.h>
@@ -15,6 +16,7 @@
 
 #include <map>
 
+#import "../../../apps/knowledge-is-power/port/platform/ios/ios_camera.h"
 #import "../../../apps/knowledge-is-power/port/platform/ios/ios_gpu.h"
 
 using namespace playlink;
@@ -119,6 +121,8 @@ private:
     std::unique_ptr<AudioOutput> _audio;
     System _system;
     CADisplayLink* _link;
+    CMMotionManager* _motion;
+    std::unique_ptr<IosCamera> _camera;
     float _scale;                           // pixels of the picture for a point of the view
     std::map<void*, int> _fingers;          // UITouch -> number
     int _maxLength;
@@ -168,6 +172,12 @@ private:
         if (ms < 100) [tap impactOccurred]; else AudioServicesPlaySystemSound(kSystemSoundID_Vibrate);
     };
     _system.pictureMemory = 256u << 20;
+    if (kAbout.camera) { _camera = std::make_unique<IosCamera>(); _camera->view = self.view; _system.camera = _camera.get(); }
+    if (kAbout.motion) {
+        _motion = [CMMotionManager new];
+        _motion.deviceMotionUpdateInterval = 1 / 60.0;
+        if (_motion.deviceMotionAvailable) [_motion startDeviceMotionUpdates];
+    }
     wifi(_system.ip, _system.mask);
     _mixer = std::make_unique<Mixer>();
     _mixer->load(soundFiles(_system));
@@ -208,6 +218,26 @@ private:
 
 // --- frames -----------------------------------------------------------------
 
+// The sensor has the axes of a phone held upright; the program those of the picture.
+- (void)tilt:(CMDeviceMotion*)m {
+    const auto way = self.view.window.windowScene.interfaceOrientation;
+    auto turned = [&](double x, double y, float* to) {
+        switch (way) {
+        case UIInterfaceOrientationLandscapeRight: to[0] = (float)-y; to[1] = (float)x; break;     // its home button is on the right
+        case UIInterfaceOrientationLandscapeLeft: to[0] = (float)y; to[1] = (float)-x; break;
+        case UIInterfaceOrientationPortraitUpsideDown: to[0] = (float)-x; to[1] = (float)-y; break;
+        default: to[0] = (float)x; to[1] = (float)y;
+        }
+    };
+    Motion now;
+    const CMAcceleration g = m.gravity, a = m.userAcceleration;
+    turned(g.x, g.y, now.gravity);
+    now.gravity[2] = (float)g.z;
+    turned(g.x + a.x, g.y + a.y, now.acceleration);
+    now.acceleration[2] = (float)(g.z + a.z);
+    _program->motion(now);
+}
+
 - (void)step {
     const double now = seconds();
     if (now - _networkChecked > 2) {        // Wi-Fi may be switched on or changed at any time
@@ -216,7 +246,9 @@ private:
         if (!wifi(ip, mask)) ip = mask = 0;
         if (ip != _system.ip || mask != _system.mask) { _system.ip = ip; _system.mask = mask; _program->resized(_system); }
     }
-    if (_asleep) _program->network(now); else _program->update(now);
+    if (_asleep) { _program->network(now); return; }
+    if (CMDeviceMotion* m = _motion.deviceMotion) [self tilt:m];
+    _program->update(now);
 }
 
 - (void)frame {

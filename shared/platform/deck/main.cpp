@@ -107,7 +107,7 @@ public:
         SDL_Event e;
         while (SDL_PollEvent(&e)) switch (e.type) {
             case SDL_QUIT: return false;
-            case SDL_CONTROLLERDEVICEADDED: if (auto* c = SDL_GameControllerOpen(e.cdevice.which)) pads_.insert(c); break;
+            case SDL_CONTROLLERDEVICEADDED: if (auto* c = SDL_GameControllerOpen(e.cdevice.which)) { pads_.insert(c); if (kMotion) SDL_GameControllerSetSensorEnabled(c, SDL_SENSOR_ACCEL, SDL_TRUE); } break;
             case SDL_CONTROLLERDEVICEREMOVED:
                 if (auto* c = SDL_GameControllerFromInstanceID(e.cdevice.which)) { SDL_GameControllerClose(c); pads_.erase(c); }
                 letGo();
@@ -132,12 +132,22 @@ public:
             case SDL_KEYDOWN: case SDL_KEYUP: key(e.key.keysym.sym, e.type == SDL_KEYDOWN, e.key.repeat); break;
             default: break;
         }
-        float x = 0, y = 0;
-        for (auto* c : pads_)
+        float x = 0, y = 0, one[4] = {};
+        for (auto* c : pads_) {
+            float a[3];             // points up, with y out of the front of the controller and z towards the player
+            if (kMotion && !keyboard_.open() && SDL_GameControllerIsSensorEnabled(c, SDL_SENSOR_ACCEL) && SDL_GameControllerGetSensorData(c, SDL_SENSOR_ACCEL, a, 3) == 0 && (a[0] != 0 || a[1] != 0 || a[2] != 0)) {
+                Motion m{{-a[0] / SDL_STANDARD_GRAVITY, a[2] / SDL_STANDARD_GRAVITY, -a[1] / SDL_STANDARD_GRAVITY}, {}};
+                std::copy_n(m.gravity, 3, m.acceleration);
+                program_.motion(m);
+            }
+            int i = 0;
             for (auto s : {std::make_pair(SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY), std::make_pair(SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY)}) {
                 const float sx = SDL_GameControllerGetAxis(c, s.first) / 32767.f, sy = SDL_GameControllerGetAxis(c, s.second) / 32767.f, len = std::hypot(sx, sy);
-                if (len > 0.2f) { x += sx * len; y += sy * len; }
+                if (len > 0.2f) { x += sx * len; y += sy * len; one[i] = sx * len; one[i + 1] = sy * len; }
+                i += 2;
             }
+        }
+        if (!keyboard_.open()) program_.sticks(one[0], one[1], one[2], one[3]);
         if (keyboard_.open()) flick(x, y); else program_.stick(std::clamp(x, -1.f, 1.f), std::clamp(y, -1.f, 1.f), dt);
         return true;
     }

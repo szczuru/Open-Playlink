@@ -31,6 +31,10 @@ static void graphic(const Json& j, Graphic& g) {
 std::unique_ptr<Node> build(const Json& j) {
     auto n = std::make_unique<Node>();
     n->name = j["n"].asString();
+    n->id = j["id"].asInt();
+    n->movesId = j["moves"].asInt(-1);
+    n->shape = j["shape"].asInt();
+    if (j["x"].isObject()) n->extra = std::make_shared<const Json>(j["x"]);
     n->active = !j["off"].asInt();
     two(j["a"], n->low);
     std::copy_n(n->low, 2, n->high);
@@ -61,6 +65,10 @@ std::unique_ptr<Node> build(const Json& j) {
         n->text->longer = t["long"].asInt() != 0;
         n->text->taller = t["tall"].asInt() != 0;
         n->text->upper = t["upper"].asInt() != 0;
+        n->text->under = t["under"].asInt() != 0;
+        n->text->extra = t["extra"].asFloat();
+        if (auto& m = t["margin"].items(); m.size() == 4) for (size_t i = 0; i < 4; ++i) n->text->margin[i] = m[i].asFloat();
+        if (auto& c = t["c2"].items(); c.size() == 2) { n->text->top = Colour::hex(c[0].asString()); n->text->bottom = Colour::hex(c[1].asString()); n->text->fades = true; n->text->colour = Colour(); }
         if (auto& f = t["fit"].items(); f.size() == 2) { n->text->low = f[0].asFloat(); n->text->high = f[1].asFloat(); }
     }
     if (const Json& c = j["circle"]; c.isObject()) {
@@ -72,6 +80,8 @@ std::unique_ptr<Node> build(const Json& j) {
     if (const Json& b = j["button"]; b.isObject()) {
         n->button = std::make_unique<Button>();
         n->button->on = !b["off"].asInt();
+        n->button->who = b["who"].asInt();
+        n->button->moves = b["moves"].asInt() != 0;
         for (auto& c : b["on"].items()) if (c.items().size() == 2) n->button->calls.push_back({c.items()[0].asString(), c.items()[1].asString()});
         for (auto& w : b["target"].items()) n->button->way.push_back(w.asInt());
         if (b["target"].type() == Json::Array && n->button->way.empty()) n->button->way.push_back(-1);        // the root itself
@@ -87,6 +97,13 @@ std::unique_ptr<Node> build(const Json& j) {
             n->group.gap = g[5].asFloat();
             for (int i = 0; i < 2; ++i) { n->group.expand[i] = g[(size_t)(6 + i)].asInt() != 0; n->group.control[i] = g[(size_t)(8 + i)].asInt() != 0; }
         }
+    if (auto& g = j["grid"].items(); g.size() == 13) {
+        n->grid.on = true;
+        for (size_t i = 0; i < 4; ++i) n->grid.pad[i] = g[i].asFloat();
+        n->grid.align = g[4].asInt(); n->grid.corner = g[5].asInt(); n->grid.axis = g[6].asInt();
+        for (size_t i = 0; i < 2; ++i) { n->grid.cell[i] = g[7 + i].asFloat(); n->grid.gap[i] = g[9 + i].asFloat(); }
+        n->grid.limit = g[11].asInt(); n->grid.count = std::max(1, g[12].asInt());
+    }
     if (auto& f = j["fitter"].items(); f.size() == 2) for (int i = 0; i < 2; ++i) n->fitter[i] = f[(size_t)i].asInt();
     if (auto& a = j["aspect"].items(); a.size() == 2) { n->aspect = a[0].asInt(); n->ratio = a[1].asFloat(1); }
     if (auto& e = j["element"].items(); e.size() == 7) {
@@ -100,8 +117,8 @@ std::unique_ptr<Node> build(const Json& j) {
 
 void bind(Node& root) {
     root.each([&](Node& n) {
-        if (!n.button || n.button->way.empty()) return;
-        Node* t = root.path(n.button->way);
+        if (!n.button || (n.button->way.empty() && !n.button->who)) return;
+        Node* t = n.button->who ? root.number(n.button->who) : root.path(n.button->way);
         if (!t) return;
         n.button->target = t->graphic();
         if (t->image) n.button->usual = t->image->sprite;
@@ -126,6 +143,17 @@ Node& Node::kid(const std::string& what) {
     for (auto& k : kids) if (k->name == what) return *k;
     return get(what + "/");             // no name has this in it: gives the empty node
 }
+
+Node::Node() = default;
+Node::~Node() = default;
+
+Node* Node::number(int what) {
+    if (id == what) return this;
+    for (auto& k : kids) if (Node* n = k->number(what)) return n;
+    return nullptr;
+}
+
+const Json& Node::script(const char* what) const { static const Json none; return extra ? (*extra)[what] : none; }
 
 Node* Node::path(const std::vector<int>& way) {
     Node* n = this;
@@ -159,7 +187,8 @@ std::unique_ptr<Node> Node::copy() const {
     if (text) n->text = std::make_unique<Text>(*text);
     if (circle) n->circle = std::make_unique<Circle>(*circle);
     if (button) { n->button = std::make_unique<Button>(*button); n->button->target = nullptr; }
-    n->tags = tags; n->group = group; n->element = element;
+    n->tags = tags; n->group = group; n->element = element; n->grid = grid;
+    n->id = id; n->extra = extra; n->movesId = movesId; n->moves = moves; n->shape = shape;
     for (auto& k : kids) { n->kids.push_back(k->copy()); n->kids.back()->parent = n.get(); }
     return n;
 }
@@ -184,15 +213,24 @@ void Stage::fit(Text& t, float w, float h) {
     if (t.laid == words && t.wrap == wrap && t.room == h && t.asked == (int)t.size) return;
     t.laid = words; t.wrap = wrap; t.room = h; t.asked = (int)t.size;
     const int font = t.font < (int)fonts.size() ? fonts[(size_t)t.font] : 0;
+    const bool far = painter.distances(font);
     auto lay = [&](float size) { t.used = size; t.lines = painter.lay(font, size, words, wrap); };
     if (t.high <= 0) { lay(t.size); return; }
     auto fits = [&](float size) {
         lay(size);
         const float line = painter.lineHeight(font, size);
-        if (line * (1 + (float)(t.lines.size() - 1) * t.gap) > h + 0.5f) return false;
-        for (auto& l : t.lines) if (l.width > w + 0.5f) return false;
+        const float step = far ? painter.lineStep(font, size) * t.gap + t.extra * painter.unit(font) * size : line * t.gap;
+        if (line + (float)(t.lines.size() - 1) * step > h + 0.5f) return false;
+        for (auto& l : t.lines) if (l.width > w + 0.5f || (far && l.cut)) return false;
         return true;
     };
+    if (far) {                              // any size, not only whole ones
+        float a = t.low, b = std::max(t.low, t.high);
+        if (fits(b)) return;
+        for (int i = 0; i < 9; ++i) { const float m = (a + b) / 2; if (fits(m)) a = m; else b = m; }
+        lay(a);
+        return;
+    }
     int a = std::max(1, (int)t.low), b = std::max(a, (int)t.high);
     if (fits((float)b)) return;
     while (a < b) { const int m = (a + b + 1) / 2; if (fits((float)m)) a = m; else b = m - 1; }
@@ -204,9 +242,11 @@ void Stage::wants(Text& t, int axis, float width, float& least, float& wanted) {
     const std::string words = t.upper ? kip::toUpper(t.say) : t.say;
     least = 0;
     const float size = t.high > 0 ? t.high : t.size;
-    if (axis == 0) { wanted = 0; for (auto& l : painter.lay(font, size, words)) wanted = std::max(wanted, l.width); wanted = std::ceil(wanted); return; }
-    const size_t n = painter.lay(font, size, words, t.longer ? 0 : std::max(width, 1.f)).size();
-    wanted = painter.lineHeight(font, size) * (1 + (float)(n - 1) * t.gap);
+    const float gaps = std::max(0.f, t.margin[axis]) + std::max(0.f, t.margin[axis + 2]);       // negative ones do not count here
+    if (axis == 0) { wanted = 0; for (auto& l : painter.lay(font, size, words)) wanted = std::max(wanted, l.width); wanted = std::ceil(wanted) + gaps; return; }
+    const size_t n = painter.lay(font, size, words, t.longer ? 0 : std::max(width - t.margin[0] - t.margin[2], 1.f)).size();
+    if (painter.distances(font)) wanted = painter.lineHeight(font, size) + (float)(n - 1) * (painter.lineStep(font, size) * t.gap + t.extra * painter.unit(font) * size) + gaps;
+    else wanted = painter.lineHeight(font, size) * (1 + (float)(n - 1) * t.gap);
 }
 
 void Stage::ask(Node& n, int axis) {
@@ -238,6 +278,21 @@ void Stage::ask(Node& n, int axis) {
         if (!across && count) { a -= g.gap; b -= g.gap; }
         least = std::max(least, a); wanted = std::max(wanted, std::max(a, b)); stretch = c;
     }
+    if (n.grid.on) {
+        const Node::Grid& g = n.grid;
+        const int count = (int)std::count_if(n.kids.begin(), n.kids.end(), [](auto& k) { return grouped(*k); });
+        const float pad = g.pad[axis * 2] + g.pad[axis * 2 + 1], one = g.cell[axis] + g.gap[axis];
+        int few = 1, many = 1;
+        if (axis == 0) {
+            few = many = g.limit == 1 ? g.count : (count + g.count - 1) / g.count;
+            if (!g.limit) { few = 1; many = (int)std::ceil(std::sqrt((float)count)); }
+        } else {
+            const int across = g.limit == 1 ? g.count : std::max(1, (int)((n.is[0] - g.pad[0] - g.pad[1] + g.gap[0] + 0.001f) / (g.cell[0] + g.gap[0])));
+            few = many = g.limit == 2 ? g.count : (count + across - 1) / across;
+        }
+        least = std::max(least, pad + one * (float)few - g.gap[axis]);
+        wanted = std::max(wanted, pad + one * (float)many - g.gap[axis]);
+    }
     // Set by hand: goes before what the contents want.
     if (n.element.on) {
         if (n.element.v[axis] >= 0) least = n.element.v[axis];
@@ -246,6 +301,14 @@ void Stage::ask(Node& n, int axis) {
     }
     if (n.own && axis == 1) least = n.aspect == 1 ? n.is[0] / n.ratio : n.is[1];
     n.least[axis] = least; n.wanted[axis] = std::max(least, wanted); n.stretch[axis] = stretch;
+}
+
+Stage::Cells Stage::cells(const Node& n, int count) {
+    const Node::Grid& g = n.grid;
+    if (g.limit == 1) return {g.count, (count + g.count - 1) / g.count};
+    if (g.limit == 2) return {(count + g.count - 1) / g.count, g.count};
+    auto many = [&](int i) { return g.cell[i] + g.gap[i] <= 0 ? 9999 : std::max(1, (int)std::floor((n.is[i] - g.pad[i * 2] - g.pad[i * 2 + 1] + g.gap[i] + 0.001f) / (g.cell[i] + g.gap[i]))); };
+    return {many(0), many(1)};
 }
 
 void Stage::give(Node& n, int axis) {
@@ -292,6 +355,25 @@ void Stage::give(Node& n, int axis) {
             }
         }
     }
+    if (n.grid.on) {
+        const Node::Grid& g = n.grid;
+        const int count = (int)std::count_if(n.kids.begin(), n.kids.end(), [](auto& k) { return grouped(*k); });
+        const Cells c = cells(n, count);
+        const int along = g.axis ? c.y : c.x, first = std::clamp(along, 1, std::max(1, count)), second = (count + along - 1) / std::max(1, along);
+        const int used = (axis == 1) == (g.axis == 1) ? first : second;
+        const float pad = g.pad[axis * 2] + g.pad[axis * 2 + 1], one = g.cell[axis] + g.gap[axis], all = one * (float)used - g.gap[axis];
+        const float align = axis ? (float)(g.align / 3) * 0.5f : (float)(g.align % 3) * 0.5f, start = g.pad[axis * 2] + (room - all - pad) * align;
+        int i = 0;
+        for (auto& k : n.kids) {
+            if (!grouped(*k)) continue;
+            int at = (axis == 1) == (g.axis == 1) ? i % along : i / along;
+            if (axis ? g.corner / 2 : g.corner % 2) at = used - 1 - at;
+            k->placed[axis] = true;
+            k->is[axis] = g.cell[axis];
+            k->corner[axis] = start + one * (float)at;
+            ++i;
+        }
+    }
     for (auto& child : n.kids) {
         Node& k = *child;
         if (!k.active) continue;
@@ -319,9 +401,9 @@ void Stage::place(Node& n, const Rect& within, float alpha) {
     n.strength = alpha * n.alpha;
     n.seen = within;
     if (n.mask) {
-        const Vec a = n.world(0, 0), b = n.world(n.is[0], n.is[1]);
-        const float x0 = std::max(within.x, std::min(a.x, b.x)), y0 = std::max(within.y, std::min(a.y, b.y));
-        n.seen = {x0, y0, std::max(0.f, std::min(within.right(), std::max(a.x, b.x)) - x0), std::max(0.f, std::min(within.bottom(), std::max(a.y, b.y)) - y0)};
+        const Vec a = n.world(0, 0), b = n.world(n.is[0], n.is[1]), c = n.world(n.is[0], 0), d = n.world(0, n.is[1]);
+        const float x0 = std::max(within.x, std::min({a.x, b.x, c.x, d.x})), y0 = std::max(within.y, std::min({a.y, b.y, c.y, d.y}));
+        n.seen = {x0, y0, std::max(0.f, std::min(within.right(), std::max({a.x, b.x, c.x, d.x})) - x0), std::max(0.f, std::min(within.bottom(), std::max({a.y, b.y, c.y, d.y})) - y0)};
     }
     for (auto& k : n.kids) {
         if (!k->active) continue;
@@ -374,6 +456,7 @@ void Stage::draw(const Node& n, const Image& i, float alpha) {
     if (!(colour >> 24)) return;
     Rect to{0, 0, n.is[0], n.is[1]};
     if (to.w <= 0 || to.h <= 0) return;
+    if (i.own.texture) { painter.image(i.own, n.world, to, colour); return; }
     auto s = sprites.find(i.sprite);
     if (i.sprite.empty() || s == sprites.end()) { if (i.sprite.empty()) painter.fill(n.world, to, colour); return; }
     const Sprite& p = s->second;
@@ -406,10 +489,61 @@ void Stage::draw(const Node& n, const Image& i, float alpha) {
             const float y = i.origin ? 0 : 1 - a;                   // 0: from the bottom
             painter.image(picture, n.world, {to.x, to.y + y * to.h, to.w, a * to.h}, colour, {0, y, 1, a});
         } else painter.pie(picture, n.world, to, i.method, i.origin, a, i.clockwise, colour);
+    } else if (Matrix back; slant_ && n.world.invert(back)) {
+        // A mask that is turned cannot be left to the chip. What lies in it is turned the same way, so a part of the picture is enough.
+        const Matrix m = back * slant_->world;
+        const Vec a = m(0, 0), b = m(slant_->is[0], slant_->is[1]);
+        const float x0 = std::max(to.x, std::min(a.x, b.x)), y0 = std::max(to.y, std::min(a.y, b.y)), x1 = std::min(to.right(), std::max(a.x, b.x)), y1 = std::min(to.bottom(), std::max(a.y, b.y));
+        if (x1 > x0 && y1 > y0) painter.image(picture, n.world, {x0, y0, x1 - x0, y1 - y0}, colour, {(x0 - to.x) / to.w, (y0 - to.y) / to.h, (x1 - x0) / to.w, (y1 - y0) / to.h});
     } else painter.image(picture, n.world, to, colour);
 }
 
+void Stage::lines(const Node& n, Text& t, int font, float left, float y, float step, size_t count, const Matrix& m, uint32_t colour, float room) {
+    (void)n;
+    painter.accented = false;
+    for (size_t i = 0; i < count; ++i, y += step) {
+        float width = t.lines[i].width;
+        for (size_t c = t.lines[i].text.size(); c && t.lines[i].text[c - 1] == ' '; --c) width -= painter.measure(font, t.used, " ").x;
+        const float x = left + (room - width) * (float)(t.align % 3) * 0.5f;
+        painter.line(font, t.used, t.lines[i].text, m, x, y, colour);
+        if (t.under) painter.fill(m, {x, y + t.used * 0.08f, width, t.used * 0.05f}, colour);
+    }
+}
+
 void Stage::draw(const Node& n, Text& t, float alpha) {
+    const int kind = t.font < (int)fonts.size() ? fonts[(size_t)t.font] : 0;
+    if (painter.distances(kind)) {
+        const Shade shade = t.font < (int)shades.size() ? shades[(size_t)t.font] : Shade();
+        const Colour full = t.colour * t.tint * shade.face;
+        if (t.say.empty() || full.a * alpha < 0.003f) return;
+        const float w = n.is[0] - t.margin[0] - t.margin[2], h = n.is[1] - t.margin[1] - t.margin[3];
+        fit(t, w, h);
+        const float line = painter.lineHeight(kind, t.used), step = painter.lineStep(kind, t.used) * t.gap + t.extra * painter.unit(kind) * t.used;
+        size_t count = t.lines.size();
+        if (!t.taller) while (count > 1 && line + step * (float)(count - 1) > h + line * 0.3f) --count;
+        const float high = line + step * (float)(count - 1), y = t.margin[1] + (h - high) * (float)(t.align / 3) * 0.5f + painter.ascent(kind, t.used);
+        if (shade.font >= 0) {
+            const Colour c{shade.colour.r, shade.colour.g, shade.colour.b, shade.colour.a * full.a};
+            lines(n, t, shade.font, t.margin[0] + shade.x * t.used, y - shade.y * t.used, step, count, n.world, c.pack(alpha), w);
+        }
+        if (!t.fades) {
+            painter.accent = t.accent.a > 0 ? t.accent.pack(alpha) : 0;
+            lines(n, t, kind, t.margin[0], y, step, count, n.world, full.pack(alpha), w);
+            painter.accent = 0;
+            return;
+        }
+        static constexpr int kBands = 8;                            // the chip knows one colour at a time
+        const float top = y - painter.ascent(kind, t.used);
+        for (int i = 0; i < kBands; ++i) {
+            const Vec a = n.world(0, top + high * (float)i / kBands), b = n.world(0, top + high * (float)(i + 1) / kBands);
+            const Rect c = painter.clipped();
+            const float from = i ? a.y : c.y, to = i + 1 < kBands ? b.y : c.bottom();
+            painter.clip({c.x, from, c.w, std::max(0.f, to - from)});
+            lines(n, t, kind, t.margin[0], y, step, count, n.world, (full * mix(t.top, t.bottom, ((float)i + 0.5f) / kBands)).pack(alpha), w);
+            painter.unclip();
+        }
+        return;
+    }
     const uint32_t colour = (t.colour * t.tint).pack(alpha);
     if (t.say.empty() || !(colour >> 24)) return;
     fit(t, n.is[0], n.is[1]);
@@ -431,8 +565,12 @@ void Stage::draw(Node& n, float alpha) {
     if (!n.active) return;
     const float all = n.strength * alpha;
     if (all <= 0.002f) return;
-    if (n.mask) painter.clip(n.seen);
-    if (n.image && n.image->on) draw(n, *n.image, all);
+    const Node* const slant = slant_;
+    if (n.mask) {
+        painter.clip(n.seen);
+        if (std::fabs(n.world.b) + std::fabs(n.world.c) > 0.01f * std::sqrt(std::fabs(n.world.a * n.world.d - n.world.b * n.world.c))) slant_ = &n;
+    }
+    if (n.image && n.image->on && n.shape != 1) draw(n, *n.image, all);
     if (n.circle && n.circle->on) {
         const float r = n.is[0] / 2;                                // the script takes the width for both
         ring(n.world, r, n.is[1] / 2, r, n.circle->full ? r : std::min(n.circle->thick, r), (n.circle->colour * n.circle->tint).pack(all));
@@ -440,10 +578,22 @@ void Stage::draw(Node& n, float alpha) {
     if (n.text && n.text->on) draw(n, *n.text, all);
     for (auto& k : n.kids) draw(*k, alpha);
     if (n.mask) painter.unclip();
+    slant_ = slant;
 }
 
 void Stage::look(Node& root, const Node* pressed, float dt) {
     root.each([&](Node& n) {
+        if (n.button && n.button->moves) {
+            Button& b = *n.button;
+            const int state = !b.on ? 3 : &n == pressed ? 2 : 0;
+            if (n.animator && state != b.shown) {
+                static const char* const names[4] = {"Normal", "Highlighted", "Pressed", "Disabled"};
+                for (const char* s : names) n.animator->clear(s);
+                n.animator->set(names[state]);
+                b.shown = state;
+            }
+            return;
+        }
         if (!n.button || !n.button->target) return;
         Button& b = *n.button;
         const int state = !b.on ? 3 : &n == pressed ? 2 : 0;

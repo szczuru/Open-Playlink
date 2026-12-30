@@ -17,7 +17,7 @@ CXXFLAGS	:=	-std=gnu++17 -O3 -fno-math-errno -mcpu=cortex-a9 -mfpu=neon -ffuncti
 				-Wall -Wextra -Wno-missing-field-initializers -Wno-psabi -fno-rtti -fno-exceptions -MMD -MP
 LIBS		:=	-lvita2d -lfreetype -lpng16 -ljpeg -lz -lbz2 -lm \
 				-lSceDisplay_stub -lSceGxm_stub -lSceSysmodule_stub -lSceCommonDialog_stub -lScePgf_stub -lScePvf_stub \
-				-lSceCtrl_stub -lSceTouch_stub -lSceAudio_stub -lSceAppUtil_stub -lSceAppMgr_stub \
+				-lSceCtrl_stub -lSceMotion_stub -lSceCamera_stub -lSceTouch_stub -lSceAudio_stub -lSceAppUtil_stub -lSceAppMgr_stub \
 				-lSceNet_stub -lSceNetCtl_stub -lScePower_stub
 
 .PHONY: all clean FORCE

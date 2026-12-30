@@ -80,7 +80,51 @@ uint32_t faded(uint32_t colour, float alpha) {
 
 // --- pictures ---------------------------------------------------------------
 
-struct Painter::Font { std::string file; std::vector<uint8_t> data; stbtt_fontinfo info{}; int fallback = -1; bool loaded = false, good = false; float em = 1, up = 0.9f, down = 0.2f; };
+struct Distances {
+    struct Letter { uint32_t c; float x, y, w, h, left, up, step; };
+    std::vector<Letter> letters;
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+    float size = 1, spread = 1, up = 1, down = 0, step = 1;
+    bool read(const std::string& path) {
+        std::vector<uint8_t> f;
+        if (!readFile(path, f) || f.size() < 32 || std::memcmp(f.data(), "SDF1", 4)) return false;
+        int32_t n[2];
+        float v[5];
+        std::memcpy(n, f.data() + 4, 8);
+        std::memcpy(v, f.data() + 12, 20);
+        static_assert(sizeof(Letter) == 32, "as in the file");
+        if (n[0] < 0 || n[1] < 0 || (uint64_t)n[0] * 32 + (uint64_t)n[1] + 32 > f.size() || v[0] <= 0) return false;
+        size = v[0]; spread = v[1]; up = v[2]; down = v[3]; step = v[4];
+        letters.resize((size_t)n[0]);
+        if (n[0]) std::memcpy(letters.data(), f.data() + 32, (size_t)n[0] * 32);
+        int kind = 0;
+        uint8_t* p = stbi_load_from_memory(f.data() + 32 + n[0] * 32, n[1], &w, &h, &kind, 1);
+        if (!p) return false;
+        px.assign(p, p + (size_t)w * h);
+        stbi_image_free(p);
+        return true;
+    }
+    const Letter* find(char32_t c) const {
+        const auto i = std::lower_bound(letters.begin(), letters.end(), c, [](const Letter& l, char32_t v) { return l.c < v; });
+        return i != letters.end() && i->c == c ? &*i : nullptr;
+    }
+    float at(float x, float y) const {
+        x = std::clamp(x - 0.5f, 0.f, (float)w - 1.001f);
+        y = std::clamp(y - 0.5f, 0.f, (float)h - 1.001f);
+        const int i = (int)x, j = (int)y;
+        const float a = x - (float)i, b = y - (float)j;
+        const uint8_t *p = &px[(size_t)j * w + i], *q = p + w;
+        return ((p[0] * (1 - a) + p[1] * a) * (1 - b) + (q[0] * (1 - a) + q[1] * a) * b) / 255;
+    }
+};
+
+struct Painter::Font {
+    std::string file; std::vector<uint8_t> data; stbtt_fontinfo info{}; int fallback = -1; bool loaded = false, good = false; float em = 1, up = 0.9f, down = 0.2f;
+    bool distant = false;
+    float thicker = 0, softer = 0;
+    std::shared_ptr<Distances> far;
+};
 
 struct Unpacked {
     std::string name;
@@ -385,6 +429,13 @@ Painter::Font* Painter::use(int& font, char32_t c) {
     int number = -1;
     for (int i = font; i >= 0 && i < (int)fonts_.size(); i = fonts_[i]->fallback) {
         Font& f = *fonts_[i];
+        if (!f.loaded && f.distant) {
+            f.loaded = true;
+            for (auto& o : fonts_) if (o->far && o->file == f.file) f.far = o->far;        // the same letters with another edge
+            if (!f.far) { f.far = std::make_shared<Distances>(); if (!f.far->read(f.file)) f.far.reset(); }
+            f.good = f.far != nullptr;
+            if (f.good) { f.up = f.far->up; f.down = f.far->down; }
+        }
         if (!f.loaded) {
             f.loaded = true;
             f.good = readFile(f.file, f.data) && stbtt_InitFont(&f.info, f.data.data(), 0);
@@ -398,7 +449,7 @@ Painter::Font* Painter::use(int& font, char32_t c) {
         }
         if (!f.good) continue;
         if (!first) { first = &f; number = i; }
-        if (stbtt_FindGlyphIndex(&f.info, (int)c)) { font = i; return &f; }
+        if (f.far ? f.far->find(c) != nullptr : stbtt_FindGlyphIndex(&f.info, (int)c) != 0) { font = i; return &f; }
     }
     if (first) font = number;
     return first;
@@ -406,10 +457,24 @@ Painter::Font* Painter::use(int& font, char32_t c) {
 
 float Painter::ascent(int font, float size) { Font* f = use(font, 'x'); return (f ? f->up : 0.9f) * size; }
 float Painter::lineHeight(int font, float size) { Font* f = use(font, 'x'); return (f ? f->up + f->down : 1.1f) * size; }
+float Painter::lineStep(int font, float size) { Font* f = use(font, 'x'); return f && f->far ? f->far->step * size : lineHeight(font, size); }
+float Painter::unit(int font) { Font* f = use(font, 'x'); return f && f->far ? 1 / f->far->size : 0.01f; }
+bool Painter::distances(int font) { return font >= 0 && font < (int)fonts_.size() && fonts_[(size_t)font]->distant; }
+
+int Painter::distanceFont(const std::string& file, int fallback, float thicker, float softer) {
+    const int n = font(file, fallback);
+    Font& f = *fonts_[(size_t)n];
+    f.distant = true;
+    f.thicker = thicker;
+    f.softer = softer;
+    return n;
+}
 
 float Painter::advance(int font, char32_t c) {
+    if (c == kAccent || c == kNormal) return 0;
     Font* f = use(font, c);
     if (!f) return 0;
+    if (f->far) { const Distances::Letter* l = f->far->find(c); return l ? l->step : 0; }
     int step, bearing;
     stbtt_GetCodepointHMetrics(&f->info, (int)c, &step, &bearing);
     return step * f->em;
@@ -440,7 +505,7 @@ std::vector<Painter::Line> Painter::lay(int font, float size, const std::string&
         if (wrap > 0 && width + step > wrap + 0.01f && c != ' ' && !now.text.empty()) {
             if (broad(c)) { finish(); }
             else {
-                if (!space) { space = now.text.size(); before = width; }       // a word longer than the line
+                if (!space) { space = now.text.size(); before = width; now.cut = true; }       // a word longer than the line
                 std::u32string rest = now.text.substr(space);
                 float restWidth = 0;
                 for (char32_t r : rest) restWidth += advance(font, r) * size;
@@ -468,7 +533,13 @@ const Painter::Glyph& Painter::glyph(int font, char32_t c, int px) {
     Font* f = use(font, c);
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     const float scale = f ? f->em * px : 0;
-    if (f) stbtt_GetCodepointBitmapBox(&f->info, (int)c, scale, scale, &x0, &y0, &x1, &y1);
+    const Distances::Letter* letter = f && f->far ? f->far->find(c) : nullptr;
+    const float texel = letter ? f->far->size / (float)px : 1;      // of the atlas in one pixel
+    if (letter && letter->w > 0) {
+        const float edge = std::min(f->far->spread - 1, f->far->spread * (std::max(0.f, f->thicker) + f->softer) * 2 + texel);
+        x0 = (int)std::floor(letter->left * px - edge / texel); y0 = (int)std::floor(-letter->up * px - edge / texel);
+        x1 = (int)std::ceil(letter->left * px + (letter->w + edge) / texel); y1 = (int)std::ceil(-letter->up * px + (letter->h + edge) / texel);
+    } else if (f && !f->far) stbtt_GetCodepointBitmapBox(&f->info, (int)c, scale, scale, &x0, &y0, &x1, &y1);
     const int w = x1 - x0, h = y1 - y0;
     if (w > 0 && h > 0 && w < kPage - 2 && h < kPage - 2) {
         if (pages_.empty() || (pages_.back().x + w + 1 > kPage && pages_.back().y + pages_.back().row + h + 2 > kPage) || pages_.back().y + h + 1 > kPage) {
@@ -478,7 +549,16 @@ const Painter::Glyph& Painter::glyph(int font, char32_t c, int px) {
         Page& p = pages_.back();
         if (p.x + w + 1 > kPage) { p.x = 1; p.y += p.row + 1; p.row = 0; }
         std::vector<uint8_t> grey((size_t)w * h);
-        stbtt_MakeCodepointBitmap(&f->info, grey.data(), w, h, w, scale, scale, (int)c);
+        if (letter) {
+            float sharp = f->far->spread * 1.5f / texel;
+            const float middle = 0.5f - f->thicker;
+            sharp /= 1 + f->softer * sharp;
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) {
+                    const float u = ((float)(x0 + x) + 0.5f - letter->left * px) * texel, v = ((float)(y0 + y) + 0.5f + letter->up * px) * texel;
+                    grey[(size_t)y * w + x] = (uint8_t)(std::clamp((f->far->at(letter->x + u, letter->y + v) - middle) * sharp + 0.5f, 0.f, 1.f) * 255 + 0.5f);
+                }
+        } else stbtt_MakeCodepointBitmap(&f->info, grey.data(), w, h, w, scale, scale, (int)c);
         std::vector<uint32_t> px32(grey.size());
         for (size_t i = 0; i < grey.size(); ++i) px32[i] = 0x00FFFFFF | (uint32_t)grey[i] << 24;
         if (p.texture) gpu_.update(p.texture, p.x, p.y, w, h, px32.data(), w);
@@ -502,7 +582,10 @@ void Painter::line(int font, float size, const std::u32string& text, const Matri
     const float k = size / px;
     // Upright letters stand on whole pixels.
     const bool upright = std::fabs(m.b) < 1e-4f && std::fabs(m.c) < 1e-4f && m.a > 0 && m.d > 0, exact = upright && std::fabs(real - px) < 0.51f;
+    const uint32_t usual = colour;
+    if (accented && accent) colour = accent;
     for (char32_t c : text) {
+        if (c == kAccent || c == kNormal) { accented = c == kAccent; colour = accented && accent ? accent : usual; continue; }
         const Glyph g = glyph(font, c, px);
         if (g.page >= 0) {
             Rect to{x + g.x * k, baseline + g.y * k, g.w * k, g.h * k};

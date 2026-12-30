@@ -20,6 +20,7 @@
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/rng.h>
 #include <psp2/kernel/threadmgr.h>
+#include <psp2/motion.h>
 #include <psp2/net/net.h>
 #include <psp2/net/netctl.h>
 #include <psp2/power.h>
@@ -28,6 +29,7 @@
 #include <psp2/touch.h>
 #include <vita2d.h>
 
+#include "../../../apps/knowledge-is-power/port/platform/vita/vita_camera.hpp"
 #include "../../../apps/knowledge-is-power/port/platform/vita/vita_gpu.hpp"
 
 using namespace playlink;
@@ -221,11 +223,22 @@ public:
             if (down & b.first) program.button(b.second, true);
             if (up & b.first) program.button(b.second, false);
         }
-        float sx = 0, sy = 0;
+        float sx = 0, sy = 0, one[4] = {};
+        int i = 0;
         for (auto s : {std::make_pair(pad.lx, pad.ly), std::make_pair(pad.rx, pad.ry)}) {
             const float x = (s.first - 127.5f) / 127.5f, y = (s.second - 127.5f) / 127.5f, len = std::hypot(x, y);
-            if (len > 0.25f) { sx += x * len; sy += y * len; }
+            if (len > 0.25f) { sx += one[i] = x * len; sy += one[i + 1] = y * len; }
+            i += 2;
         }
+        if (kAbout.motion) {
+            SceMotionState m{};
+            SceMotionSensorState raw[4]{};
+            if (sceMotionGetState(&m) >= 0 && sceMotionGetSensorState(raw, 1) >= 0) {
+                Motion now{{m.acceleration.x, m.acceleration.y, m.acceleration.z}, {raw[0].accelerometer.x, raw[0].accelerometer.y, raw[0].accelerometer.z}};
+                program.motion(now);
+            }
+        }
+        program.sticks(one[0], one[1], one[2], one[3]);
         program.stick(std::clamp(sx, -1.f, 1.f), std::clamp(sy, -1.f, 1.f), dt);
     }
     void refresh() { SceCtrlData pad{}; sceCtrlPeekBufferPositive(0, &pad, 1); held_ = pad.buttons; }
@@ -275,6 +288,9 @@ static void run(vita2d_pgf* font, VitaGpu& gpu) {
     system.random = [](void* to, size_t size) { sceKernelGetRandomNumber(to, size); };
     system.pictureMemory = gpu.size() - (10u << 20);                // the rest is for letters and for gaps
     network(system);
+    std::unique_ptr<VitaCamera> camera;
+    if (kAbout.camera) { camera = std::make_unique<VitaCamera>(); system.camera = camera.get(); }
+    if (kAbout.motion) sceMotionStartSampling();
     Mixer mixer;
     mixer.load(soundFiles(system));
     auto program = createProgram({system, gpu, mixer, [] { return std::make_unique<kip::BsdUdp>(); }});

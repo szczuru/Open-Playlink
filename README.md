@@ -17,6 +17,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Frantics](apps/frantics) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 
 ## Bez plików z gier
 

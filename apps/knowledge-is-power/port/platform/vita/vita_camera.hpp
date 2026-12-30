@@ -1,7 +1,7 @@
 // The front camera of the Vita. A thread of its own waits for it, since opening it and every picture take a while.
 // A PlayStation TV has none; then the game goes on without a photo.
 #pragma once
-#include "../common/photo.hpp"
+#include "../common/camera.hpp"
 
 #include <atomic>
 #include <cstring>

@@ -8,4 +8,5 @@ struct Front {
 };
 extern const char* const kFolder;       // of the settings
 extern const char* const kTitle;
+extern const bool kMotion;             // wants to know how the controller is held
 Front createFront(playlink::System& system, playlink::Gpu& gpu);

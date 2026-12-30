@@ -57,6 +57,7 @@ const GAMES = {
   'hidden-agenda': ['#8a2f3a', '<circle cx="20" cy="20" r="13"/><path d="M30 30l12 12M20 13a7 7 0 0 0-7 7"/>'],
   'ticket-to-ride': ['#23744d', '<path d="M8 32V14h12v18M20 20h14a6 6 0 0 1 6 6v6H8M30 20v-8h6v8M5 32h38"/><circle cx="14" cy="37" r="4"/><circle cx="25" cy="37" r="4"/><circle cx="36" cy="37" r="4"/>'],
   'planet-of-the-apes': ['#a3392c', '<circle cx="24" cy="24" r="18"/><path d="M24 8c2 9 7 14 16 16-9 2-14 7-16 16-2-9-7-14-16-16 9-2 14-7 16-16z"/>'],
+  frantics: ['#c4541c', '<path d="M8 8l9 6h14l9-6-2 18-14 14L10 26z"/><circle cx="18" cy="23" r="2.5"/><circle cx="30" cy="23" r="2.5"/><path d="M21 33h6l-3 3z"/>'],
 };
 const OTHER = ['#4a5a86', '<rect x="8" y="14" width="32" height="20" rx="8"/><path d="M16 20v8M12 24h8M31 24v.1M36 24v.1"/>'];
 const SHAPES = {

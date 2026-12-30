@@ -166,6 +166,11 @@ public:
         padConfigureInput(1, HidNpadStyleSet_NpadStandard);
         padInitializeDefault(&pad_);
         hidInitializeTouchScreen();
+        if (!kAbout.motion) return;
+        hidGetSixAxisSensorHandles(&sensors_[0], 1, HidNpadIdType_Handheld, HidNpadStyleTag_NpadHandheld);
+        hidGetSixAxisSensorHandles(&sensors_[1], 1, HidNpadIdType_No1, HidNpadStyleTag_NpadFullKey);
+        hidGetSixAxisSensorHandles(&sensors_[2], 2, HidNpadIdType_No1, HidNpadStyleTag_NpadJoyDual);
+        for (auto& s : sensors_) hidStartSixAxisSensor(s);
     }
     void poll(Program& program, float dt) {
         HidTouchScreenState touch{};
@@ -195,16 +200,29 @@ public:
             if (down & b.first) program.button(b.second, true);
             if (up & b.first) program.button(b.second, false);
         }
-        float sx = 0, sy = 0;
+        if (kAbout.motion) tilt(program);
+        float sx = 0, sy = 0, one[4] = {};
         for (int i = 0; i < 2; ++i) {
             const HidAnalogStickState s = padGetStickPos(&pad_, i);
             const float x = s.x / 32767.f, y = -s.y / 32767.f, len = std::hypot(x, y);
-            if (len > 0.15f) { sx += x * len; sy += y * len; }
+            if (len > 0.15f) { sx += one[i * 2] = x * len; sy += one[i * 2 + 1] = y * len; }
         }
+        program.sticks(one[0], one[1], one[2], one[3]);
         program.stick(std::clamp(sx, -1.f, 1.f), std::clamp(sy, -1.f, 1.f), dt);
     }
     void refresh() { padUpdate(&pad_); }        // buttons released while the keyboard was open are not reported
 private:
+    // The console itself, a Pro Controller or the right Joy-Con of a pair.
+    void tilt(Program& program) {
+        const u32 style = padGetStyleSet(&pad_), attributes = padGetAttributes(&pad_);
+        const int which = style & HidNpadStyleTag_NpadHandheld ? 0 : style & HidNpadStyleTag_NpadFullKey ? 1 : attributes & HidNpadAttribute_IsRightConnected ? 3 : 2;
+        HidSixAxisSensorState s{};
+        if (!hidGetSixAxisSensorStates(sensors_[which], &s, 1) || !s.sampling_number) return;
+        const HidVector& a = s.acceleration;
+        program.motion({{a.x, a.y, a.z}, {a.x, a.y, a.z}});
+    }
+
+    HidSixAxisSensorHandle sensors_[4]{};
     PadState pad_;
     std::map<int, int> fingers_;
 };

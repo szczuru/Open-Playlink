@@ -35,5 +35,7 @@
 	<key>UIFileSharingEnabled</key><true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
 	<key>NSLocalNetworkUsageDescription</key><string>Finds the PS4 on your network and connects to the game.</string>
+	<!-- asked for only by the games that take a photo of the player -->
+	<key>NSCameraUsageDescription</key><string>Takes the photo of your player. It is sent only to your PS4.</string>
 </dict>
 </plist>

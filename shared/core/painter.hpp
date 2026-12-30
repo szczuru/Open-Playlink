@@ -65,10 +65,19 @@ public:
 
     // --- texts; sizes are heights of the letter box in units of the matrix ---
     int font(const std::string& file, int fallback = -1);   // number of a font; `fallback` has the letters that this one lacks
-    struct Line { std::u32string text; float width = 0; };
+    // Letters kept as distances from their edges, as TextMeshPro does. `thicker` moves the edge, `softer` blurs it; both in parts of the distances.
+    int distanceFont(const std::string& file, int fallback = -1, float thicker = 0, float softer = 0);
+    bool distances(int font);
+    float lineStep(int font, float size);                   // from one line to the next
+    float unit(int font);                                   // what the maker of the font calls one, in parts of the size
+    struct Line { std::u32string text; float width = 0; bool cut = false; };       // cut: within a word
     std::vector<Line> lay(int font, float size, const std::string& text, float wrap = 0);
     float ascent(int font, float size), lineHeight(int font, float size);
     void line(int font, float size, const std::u32string& text, const Matrix& m, float x, float baseline, uint32_t colour);
+    // What stands between these two letters of the private area is drawn with `accent`, unless that is 0. They take no room.
+    static constexpr char32_t kAccent = 0xF0001, kNormal = 0xF0000;
+    uint32_t accent = 0;
+    bool accented = false;                                  // set by them; to be cleared before a text of several lines
     // All lines within `to`, from its top.
     void text(int font, float size, const std::string& text, const Matrix& m, const Rect& to, uint32_t colour, Align align = Align::Left, bool wrap = true);
     Vec measure(int font, float size, const std::string& text, float wrap = 0);

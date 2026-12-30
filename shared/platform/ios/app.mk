@@ -19,10 +19,10 @@ endif
 
 APP			:=	$(BUILD)/Payload/$(NAME).app
 CXX			:=	xcrun -sdk $(SDK) clang++
-OBJECTS		:=	$(addprefix $(BUILD)/,$(notdir $(SOURCES:.cpp=.o))) $(BUILD)/main.o
+OBJECTS		:=	$(addprefix $(BUILD)/,$(notdir $(SOURCES:.cpp=.o))) $(BUILD)/main.o $(BUILD)/ios_camera.o
 FLAGS		:=	-target $(TRIPLE) -std=gnu++17 -O2 -DNDEBUG -Wall -Wextra -Wno-missing-field-initializers -Wno-unused-parameter \
 				-Wno-deprecated-declarations -MMD -MP
-FRAMEWORKS	:=	$(addprefix -framework ,UIKit Foundation QuartzCore Metal AVFoundation AudioToolbox CoreGraphics)
+FRAMEWORKS	:=	$(addprefix -framework ,UIKit Foundation QuartzCore Metal AVFoundation AudioToolbox CoreGraphics CoreMotion CoreMedia CoreVideo)
 
 .PHONY: all app clean
 
@@ -47,6 +47,9 @@ $(APP)/Info.plist: $(HERE)/Info.plist $(APP_ROOT)/app.json Makefile
 	plutil -lint $@
 
 $(BUILD)/main.o: $(HERE)/main.mm | $(BUILD)
+	$(CXX) $(FLAGS) -fobjc-arc -c $< -o $@
+
+$(BUILD)/ios_camera.o: $(KIP)/platform/ios/ios_camera.mm | $(BUILD)
 	$(CXX) $(FLAGS) -fobjc-arc -c $< -o $@
 
 # Every object names its source, since files of different folders may be called the same.

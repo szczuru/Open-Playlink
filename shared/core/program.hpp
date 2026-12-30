@@ -1,6 +1,7 @@
 // What a port is to the platforms (shared/platform) and what they are to it.
 #pragma once
 #include "../../apps/knowledge-is-power/port/core/transport.hpp"
+#include "../../apps/knowledge-is-power/port/platform/common/camera.hpp"
 #include "../../apps/knowledge-is-power/port/platform/common/gpu.hpp"
 
 #include <cstdint>
@@ -11,6 +12,7 @@
 
 namespace playlink {
 
+using kip::Camera;
 using kip::Gpu;
 using kip::IUdp;
 
@@ -25,6 +27,7 @@ struct System {
     std::function<void(int)> vibrate;   // for so many milliseconds; empty when the device cannot
     size_t pictureMemory = 0;           // most bytes that pictures may take
     float safeTop = 0, safeBottom = 0;  // of a phone: hidden by its camera and its corners
+    Camera* camera = nullptr;           // the front one, when the program asks for it (kAbout) and the device has it
 };
 
 // Everything that a program can be heard with; made by the platform.
@@ -34,6 +37,10 @@ struct Sound {
     virtual void stop(const std::string& name) = 0;
     virtual void stopAll() = 0;
 };
+
+// How the device is held, in units of the gravity of the earth. x goes to the right of the screen, y to its top and z out of it towards the
+// player: a device that lies on a table has a gravity of 0, 0, -1.
+struct Motion { float gravity[3] = {}, acceleration[3] = {}; };         // the second one with shakes; at rest both are the same
 
 enum class Button { Accept, Back, Menu, Extra, View, Address, LeftShoulder, RightShoulder, Up, Down, Left, Right };
 
@@ -46,6 +53,8 @@ struct Program {
     virtual void draw() = 0;
     virtual void touch(int finger, bool down, float x, float y) = 0;        // pixels; also moves of a finger that is down
     virtual void stick(float x, float y, float dt) = 0;     // -1..1
+    virtual void sticks(float /*leftX*/, float /*leftY*/, float /*rightX*/, float /*rightY*/) {}       // the same, one by one; before stick()
+    virtual void motion(const Motion&) {}                   // once per picture where there is a sensor and kAbout asks for it
     virtual void button(Button b, bool down) = 0;
     virtual bool textWanted(TextRequest& r) = 0;            // true once per request
     virtual void entered(const std::string& text, bool ok) = 0;
@@ -60,6 +69,7 @@ struct About {
     const char* folder;                 // of the data and of the settings
     const char* title;
     bool portrait;                      // how a phone is held
+    bool motion = false, camera = false;        // what else of the device it needs
 };
 extern const About kAbout;
 

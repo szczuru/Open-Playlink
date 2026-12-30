@@ -122,6 +122,14 @@ def decode(w, h, fmt, data):
     elif fmt in (3, 4):
         c = fmt
         img = raw[:w * h * c].reshape(h, w, c)
+    elif fmt == 5:                              # alpha first
+        img = raw[:w * h * 4].reshape(h, w, 4)[..., [1, 2, 3, 0]]
+    elif fmt in (2, 7, 13):                     # 16 bits: ARGB 4444, RGB 565, RGBA 4444
+        v = np.frombuffer(data, "<u2", w * h).reshape(h, w).astype(np.uint32)
+        if fmt == 7:
+            img = np.stack([(v >> 11) * 255 // 31, (v >> 5 & 63) * 255 // 63, (v & 31) * 255 // 31], 2)
+        else:
+            img = np.stack([(v >> k & 15) * 17 for k in ((8, 4, 0, 12) if fmt == 2 else (12, 8, 4, 0))], 2)
     elif fmt in (34, 45):
         img = _untile(_rgb_blocks(raw[:n * 8], fmt == 45), w, h)
     elif fmt == 47:
