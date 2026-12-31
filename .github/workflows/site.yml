@@ -83,6 +83,13 @@ jobs:
           g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address apps/chimparty/port/tests/play.cpp apps/chimparty/port/core/*.cpp \
             shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp $kip/discovery.cpp -pthread -o /tmp/play
           /tmp/play
+      - name: Melbits World with a made-up PS4
+        working-directory: .
+        run: |
+          kip=apps/knowledge-is-power/port/core
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address apps/melbits-world/port/tests/play.cpp apps/melbits-world/port/core/*.cpp \
+            shared/core/*.cpp shared/platform/common/*.cpp $kip/json.cpp $kip/text.cpp $kip/discovery.cpp -pthread -o /tmp/play
+          /tmp/play
       - name: That's You! with a made-up PS4
         working-directory: .
         run: |
@@ -105,6 +112,7 @@ jobs:
       - run: make -C apps/thats-you/port/platform/switch -j4
       - run: make -C apps/wordhunters/port/platform/switch -j4
       - run: make -C apps/chimparty/port/platform/switch -j4
+      - run: make -C apps/melbits-world/port/platform/switch -j4
       - uses: actions/upload-artifact@v4
         with:
           name: switch
@@ -125,6 +133,7 @@ jobs:
       - run: make -C apps/thats-you/port/platform/vita -j4
       - run: make -C apps/wordhunters/port/platform/vita -j4
       - run: make -C apps/chimparty/port/platform/vita -j4
+      - run: make -C apps/melbits-world/port/platform/vita -j4
       - uses: actions/upload-artifact@v4
         with:
           name: vita
@@ -147,6 +156,7 @@ jobs:
       - run: make -C apps/thats-you/port/platform/deck -j4
       - run: make -C apps/wordhunters/port/platform/deck -j4
       - run: make -C apps/chimparty/port/platform/deck -j4
+      - run: make -C apps/melbits-world/port/platform/deck -j4
       - name: Start them without assets
         env:
           SDL_AUDIODRIVER: dummy
@@ -154,7 +164,7 @@ jobs:
           LANG: pl_PL.UTF-8
         run: |
           mkdir -p shots
-          for program in knowledge-is-power/port/platform/deck/kip knowledge-is-power/port/platform/deck/decades hidden-agenda/port/platform/deck/hidden-agenda ticket-to-ride/port/platform/deck/ticket-to-ride planet-of-the-apes/port/platform/deck/planet-of-the-apes frantics/port/platform/deck/frantics thats-you/port/platform/deck/thats-you wordhunters/port/platform/deck/wordhunters chimparty/port/platform/deck/chimparty; do
+          for program in knowledge-is-power/port/platform/deck/kip knowledge-is-power/port/platform/deck/decades hidden-agenda/port/platform/deck/hidden-agenda ticket-to-ride/port/platform/deck/ticket-to-ride planet-of-the-apes/port/platform/deck/planet-of-the-apes frantics/port/platform/deck/frantics thats-you/port/platform/deck/thats-you wordhunters/port/platform/deck/wordhunters chimparty/port/platform/deck/chimparty melbits-world/port/platform/deck/melbits-world; do
             name=$(basename $program)
             mkdir -p run/$name && cp apps/$program run/$name/
             timeout 60 xvfb-run -a -s "-screen 0 1280x800x24" run/$name/$name --picture shots/$name-none.ppm 1
@@ -182,6 +192,7 @@ jobs:
             apps/*/port/platform/deck/thats-you
             apps/*/port/platform/deck/wordhunters
             apps/*/port/platform/deck/chimparty
+            apps/*/port/platform/deck/melbits-world
           if-no-files-found: error
 
   # GitHub often has no Mac for us. A program for iOS is built only when its code has changed; see .github/ios_programs.py.

@@ -59,16 +59,17 @@ std::string Reader::text(size_t n) {
 
 Bytes Reader::bytes() { const std::string s = text((size_t)u16()); return Bytes(s.begin(), s.end()); }
 
-namespace { constexpr int kPiece = 17; constexpr size_t kMost = 1400, kPieceSize = kMost - 32, kTooMuch = 4u << 20; }
+namespace { constexpr int kPiece = 17; constexpr size_t kTooMuch = 4u << 20; }
 
-std::vector<Bytes> frame(int type, const Bytes& contents) {
+std::vector<Bytes> frame(int type, const Bytes& contents, size_t most) {
     Writer w;
     w.u16((int)std::min<size_t>(contents.size(), 0xFFFF)).u16(type);
     w.data.insert(w.data.end(), contents.begin(), contents.end());
-    if (w.data.size() <= kMost) return {w.data};
+    if (w.data.size() <= most) return {w.data};
+    const size_t size = most - 32;
     std::vector<Bytes> out;
-    for (size_t at = 0; at < w.data.size(); at += kPieceSize) {
-        const Bytes part(w.data.begin() + (ptrdiff_t)at, w.data.begin() + (ptrdiff_t)std::min(w.data.size(), at + kPieceSize));
+    for (size_t at = 0; at < w.data.size(); at += size) {
+        const Bytes part(w.data.begin() + (ptrdiff_t)at, w.data.begin() + (ptrdiff_t)std::min(w.data.size(), at + size));
         Writer p;
         p.u16((int)part.size() + 3).u16(kPiece).u8(0).bytes(part);
         out.push_back(p.data);

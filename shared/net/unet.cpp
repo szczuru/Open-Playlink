@@ -23,7 +23,7 @@ static bool getLength(const uint8_t*& p, const uint8_t* end, size_t& n) {
 }
 
 void Unet::reset() {
-    queue_.clear(); loose_.clear(); flying_.clear(); early_.clear(); packets_.assign(512, false);
+    queue_.clear(); loose_.clear(); flying_.clear(); early_.clear(); pieces_.clear(); packets_.assign(512, false);
     nextId_ = 1; sendEnd_ = takeEnd_ = 32; sendBits_ = takeBits_ = 0;
     orderNumber_ = stateNumber_ = 0; wantedNumber_ = 1;
     anyPacket_ = anyState_ = false;
@@ -88,7 +88,7 @@ bool Unet::next(Event& e) {
 
 bool Unet::send(int channel, Bytes data) {
     if (state_ != Open || data.empty() || data.size() > settings_.largest()) return false;
-    if (channel) { if (settings_.states) loose_.clear(); loose_.push_back(std::move(data)); }
+    if (channel) { if (settings_.states && !settings_.sequenced) loose_.clear(); loose_.push_back(std::move(data)); }
     else queue_.push_back(std::move(data));
     return true;
 }
@@ -145,39 +145,52 @@ void Unet::tick(double now) {
         out_.insert(out_.end(), f.body.begin(), f.body.end());
         f.sent = now;
     }
-    while (!queue_.empty() && (uint16_t)(sendEnd_ - nextId_) < 32) {
+    std::vector<Bytes> inners;
+    while (!queue_.empty()) {
+        const size_t whole = queue_[0].size(), piece = settings_.fragment ? settings_.fragment : whole, pieces = (whole + piece - 1) / piece;
+        const uint16_t room32 = (uint16_t)(sendEnd_ - nextId_);
+        if (room32 >= 32 || (size_t)room32 + 1 < pieces) break;
         // Several small ones share a number.
-        size_t count = 1, size = queue_[0].size() + 2;
-        while (count < queue_.size() && count < 10 && queue_[0].size() <= 100 && queue_[count].size() <= 100 && size + queue_[count].size() + 2 < 1300) size += queue_[count++].size() + 2;
-        Bytes inner;
+        size_t count = 1, size = whole + 2;
+        while (count < queue_.size() && count < 10 && whole <= 100 && queue_[count].size() <= 100 && size + queue_[count].size() + 2 < std::min<size_t>(1300, settings_.packet - 60))
+            size += queue_[count++].size() + 2;
         const uint8_t number = ++orderNumber_;
-        if (count == 1) {
-            inner.push_back(0);
-            putLength(inner, queue_[0].size() + 1);
-            inner.push_back(number);
-            inner.insert(inner.end(), queue_[0].begin(), queue_[0].end());
-        } else {
+        inners.assign(1, {});
+        if (count > 1) {
             Bytes all{number};
             for (size_t i = 0; i < count; ++i) { putLength(all, queue_[i].size()); all.insert(all.end(), queue_[i].begin(), queue_[i].end()); }
-            inner.push_back(0xFE); inner.push_back(0);
-            putLength(inner, all.size());
-            inner.insert(inner.end(), all.begin(), all.end());
+            inners[0] = {0xFE, 0};
+            putLength(inners[0], all.size());
+            inners[0].insert(inners[0].end(), all.begin(), all.end());
+        } else {
+            inners.assign(pieces, {});
+            for (size_t i = 0; i < pieces; ++i) {
+                const auto from = queue_[0].begin() + (ptrdiff_t)(i * piece), to = queue_[0].begin() + (ptrdiff_t)std::min(whole, (i + 1) * piece);
+                Bytes& b = inners[i];
+                b.push_back(0);
+                putLength(b, (size_t)(to - from) + (settings_.fragment ? 3 : 1));
+                b.push_back(number);
+                if (settings_.fragment) { b.push_back((uint8_t)i); b.push_back((uint8_t)pieces); }
+                b.insert(b.end(), from, to);
+            }
         }
-        queue_.erase(queue_.begin(), queue_.begin() + (long)count);
-        Flying f{nextId_++, {0xFF}, now};
-        putLength(f.body, inner.size() + 2);
-        f.body.push_back((uint8_t)(f.id >> 8)); f.body.push_back((uint8_t)f.id);
-        f.body.insert(f.body.end(), inner.begin(), inner.end());
-        room(f.body.size());
-        out_.insert(out_.end(), f.body.begin(), f.body.end());
-        flying_.push_back(std::move(f));
+        queue_.erase(queue_.begin(), queue_.begin() + (ptrdiff_t)count);
+        for (const Bytes& inner : inners) {
+            Flying f{nextId_++, {0xFF}, now};
+            putLength(f.body, inner.size() + 2);
+            f.body.push_back((uint8_t)(f.id >> 8)); f.body.push_back((uint8_t)f.id);
+            f.body.insert(f.body.end(), inner.begin(), inner.end());
+            room(f.body.size());
+            out_.insert(out_.end(), f.body.begin(), f.body.end());
+            flying_.push_back(std::move(f));
+        }
     }
     for (; !loose_.empty(); loose_.pop_front()) {
         const Bytes& b = loose_.front();
         room(b.size() + 4);
         out_.push_back(1);
-        putLength(out_, b.size() + settings_.states);
-        if (settings_.states) out_.push_back(++stateNumber_);
+        putLength(out_, b.size() + settings_.numbered());
+        if (settings_.numbered()) out_.push_back(++stateNumber_);
         out_.insert(out_.end(), b.begin(), b.end());
     }
     if (!any && acksLeft_ && now >= ackAt_) { header(); any = true; }
@@ -269,13 +282,14 @@ void Unet::messages(const uint8_t* p, size_t n) {
         const uint8_t channel = *p++;
         size_t size;
         if (channel == 0xFE) {
-            if (p >= end || *p != 0) return;
-            ++p;
+            if (p >= end || *p > settings_.sequenced) return;
+            const bool state1 = *p++ == 1;
             if (!getLength(p, end, size) || !size) return;
             const uint8_t *q = p + 1, *stop = p + size;
             std::vector<Bytes> parts;
             for (size_t k; q < stop && getLength(q, stop, k); q += k) parts.emplace_back(q, q + k);
-            ordered(*p, std::move(parts));
+            if (state1) state(*p, parts);
+            else ordered(*p, std::move(parts));
         } else {
             if (!getLength(p, end, size)) return;
             if (channel == 0xFF) { if (size > 2 && fresh(two(p))) messages(p + 2, size - 2); }
@@ -287,9 +301,27 @@ void Unet::messages(const uint8_t* p, size_t n) {
 
 void Unet::message(int channel, const uint8_t* p, size_t n) {
     if (!n) return;
-    if (channel == 0) ordered(*p, {Bytes(p + 1, p + n)});
-    else if (channel == 1 && !settings_.states) deliver(1, Bytes(p, p + n));
-    else if (channel == 1 && (!anyState_ || (int8_t)(*p - seenState_) > 0)) { anyState_ = true; seenState_ = *p; deliver(1, Bytes(p + 1, p + n)); }
+    if (channel == 0 && settings_.fragment) piece(p, n);
+    else if (channel == 0) ordered(*p, {Bytes(p + 1, p + n)});
+    else if (channel == 1 && !settings_.numbered()) deliver(1, Bytes(p, p + n));
+    else if (channel == 1) state(*p, {Bytes(p + 1, p + n)});
+}
+
+void Unet::state(uint8_t number, const std::vector<Bytes>& parts) {
+    if (anyState_ && (int8_t)(number - seenState_) <= 0) return;
+    anyState_ = true; seenState_ = number;
+    for (auto& b : parts) deliver(1, b);
+}
+
+void Unet::piece(const uint8_t* p, size_t n) {              // order, which piece, how many, contents
+    if (n < 4 || p[1] >= p[2]) return;
+    auto& all = pieces_[p[0]];
+    all.resize(p[2]);
+    all[p[1]].assign(p + 3, p + n);
+    Bytes whole;
+    for (auto& b : all) { if (b.empty()) return; whole.insert(whole.end(), b.begin(), b.end()); }
+    pieces_.erase(p[0]);
+    ordered(p[0], {std::move(whole)});
 }
 
 void Unet::ordered(uint8_t number, std::vector<Bytes> parts) {

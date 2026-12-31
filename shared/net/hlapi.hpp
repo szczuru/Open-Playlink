@@ -41,7 +41,8 @@ private:
 };
 
 // Messages inside those of the network library: size, type, contents; long ones in pieces.
-std::vector<Bytes> frame(int type, const Bytes& contents);
+// `most`: what fits into one packet of the connection.
+std::vector<Bytes> frame(int type, const Bytes& contents, size_t most = 1400);
 class Unframer {
 public:
     struct Message { int type; Bytes data; };

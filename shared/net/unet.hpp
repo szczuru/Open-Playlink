@@ -27,7 +27,10 @@ public:
         size_t packet = 1440;
         double ackDelay = 0.02;
         bool states = true;                                 // channel 1 is a StateUpdate, otherwise Unreliable
-        size_t largest() const { return packet - 40; }
+        bool sequenced = false;                             // channel 1 is an UnreliableSequenced: like a state, but nothing waiting is dropped
+        size_t fragment = 0;                                // channel 0 is a ReliableFragmentedSequenced with pieces of this size, otherwise ReliableSequenced
+        size_t largest() const { return fragment ? fragment * 24 : packet - 40; }
+        bool numbered() const { return states || sequenced; }
     };
     static constexpr double kResend = 1.2, kReducedPing = 0.1, kSendDelay = 0.01;
 
@@ -65,6 +68,8 @@ private:
     void message(int channel, const uint8_t* p, size_t n);
     void messages(const uint8_t* p, size_t n);
     void ordered(uint8_t number, std::vector<Bytes> parts);
+    void piece(const uint8_t* p, size_t n);
+    void state(uint8_t number, const std::vector<Bytes>& parts);
     void deliver(int channel, Bytes data) { events_.push_back({Event::Data, channel, std::move(data), None}); }
     void end(Error e);
     double resend() const;
@@ -96,7 +101,7 @@ private:
     std::vector<bool> packets_;
     bool anyPacket_ = false, anyState_ = false;
     uint8_t wantedNumber_ = 1, seenState_ = 0;
-    std::map<uint8_t, std::vector<Bytes>> early_;
+    std::map<uint8_t, std::vector<Bytes>> early_, pieces_;
     int acksLeft_ = 0;
     double ackAt_ = 0;
 };

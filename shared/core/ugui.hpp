@@ -131,7 +131,8 @@ struct Stage {
     void read(const kip::Json& sprites);                    // name -> [file, w, h, unit, left, top, right, bottom]
     // `canvas` is laid over a screen of w x h pixels, `scale` pixels per unit.
     void arrange(Node& canvas, float w, float h, float scale);
-    void arrange(Node& canvas, const Matrix& view, float w, float h);       // the same with units
+    // The same with units; what lies outside of it is seen within `beyond`, in pixels.
+    void arrange(Node& canvas, const Matrix& view, float w, float h, const Rect* beyond = nullptr);
     void draw(Node& n, float alpha = 1);
     void move(Node& n, float dt);                           // animators of everything that is seen
     void look(Node& n, const Node* pressed, float dt);      // colours and pictures of all buttons

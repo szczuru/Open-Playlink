@@ -455,7 +455,10 @@ def texture_of(game, at):
     r = game.file(at[0]).reader(at[1])
     r.string(), r.unpack("i"), ugui.flag(r)
     width, height, _, kind, _ = r.unpack("5i")
-    r.unpack("2B"), r.align(), r.unpack("5if5i")            # how it is sampled
+    if getattr(game, "before2018", False):                  # set by the tool of the app; how it is sampled
+        r.unpack("B"), r.align(), r.unpack("4if5i")
+    else:
+        r.unpack("2B"), r.align(), r.unpack("5if5i")
     size = r.unpack("i")
     data = r.data[r.pos:r.pos + size]
     r.pos += size

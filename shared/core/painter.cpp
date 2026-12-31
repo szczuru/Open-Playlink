@@ -346,6 +346,10 @@ void Painter::shape(int texture, const Gpu::Vertex* corners, int n, uint32_t tin
     for (int i = 1; i + 1 < n; ++i) { batch_.push_back(poly[0]); batch_.push_back(poly[i]); batch_.push_back(poly[i + 1]); }
 }
 
+void Painter::triangles(const Picture& p, const Gpu::Vertex* v, int count, uint32_t tint) {
+    if (p.texture) for (int i = 0; i + 2 < count; i += 3) shape(p.texture, v + i, 3, tint, false);
+}
+
 void Painter::image(const Picture& p, const Matrix& m, const Rect& to, uint32_t tint, const Rect& from, bool light) { quad(p.texture, m, to, from, tint, light); }
 
 void Painter::box(const Picture& p, const Matrix& m, const Rect& to, const float margin[4], float w, float h, uint32_t tint, bool middle) {

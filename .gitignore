@@ -23,6 +23,7 @@ build/
 /apps/thats-you/port/platform/deck/thats-you
 /apps/wordhunters/port/platform/deck/wordhunters
 /apps/chimparty/port/platform/deck/chimparty
+/apps/melbits-world/port/platform/deck/melbits-world
 build-*/
 *.map
 /_site/

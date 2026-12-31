@@ -434,14 +434,14 @@ void Stage::place(Node& n, const Rect& within, float alpha) {
     }
 }
 
-void Stage::arrange(Node& canvas, const Matrix& view, float w, float h) {
+void Stage::arrange(Node& canvas, const Matrix& view, float w, float h, const Rect* beyond) {
     canvas.is[0] = w;
     canvas.is[1] = h;
     canvas.world = view;
     // Some sizes across depend on heights: those are right in the second round.
     for (int i = 0; i < 2; ++i) for (int axis = 0; axis < 2; ++axis) { ask(canvas, axis); give(canvas, axis); }
     const Vec a = view(0, 0), b = view(w, h);
-    place(canvas, {std::min(a.x, b.x), std::min(a.y, b.y), std::fabs(b.x - a.x), std::fabs(b.y - a.y)}, 1);
+    place(canvas, beyond ? *beyond : Rect{std::min(a.x, b.x), std::min(a.y, b.y), std::fabs(b.x - a.x), std::fabs(b.y - a.y)}, 1);
 }
 
 void Stage::arrange(Node& canvas, float w, float h, float scale) { arrange(canvas, Matrix::scale(scale, scale), w / scale, h / scale); }
