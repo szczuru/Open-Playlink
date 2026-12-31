@@ -4,7 +4,7 @@ Port telefonicznego pada do gry PlayLink na PS4. Potrzebny jest własny plik APK
 [strona](https://szczuru.github.io/Open-Playlink/dev/) albo skrypt w `byo-apk/` bierze grafiki, układy ekranów, animacje, teksty, dźwięki i czcionki.
 
 - [Opis połączenia](docs/PROTOCOL.md)
-- `port/core/unet.*` – transport Unity (LLAPI) po UDP, `wire.*` – wiadomości i stany minigier, `link.*` – przebieg połączenia
+- `shared/net/unet.*` – transport Unity (LLAPI) po UDP, `wire.*` – wiadomości i stany minigier, `link.*` – przebieg połączenia
 - `lobby.*` – ekrany przed grą, `cust.cpp` – zdjęcie, zwierzak i imię, `client.*` – wspólne ekrany minigier, `games.cpp` – własne ekrany poszczególnych minigier
 - `port/tests/play.cpp` – przejście przez całą aplikację z udawanym PS4
 - `byo-apk/frantics_assets.py` – pliki z APK; ekrany są czytane wprost ze scen Unity. `frantics_schema.json` to nazwy i typy pól jej skryptów

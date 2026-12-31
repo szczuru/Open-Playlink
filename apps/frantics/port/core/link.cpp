@@ -61,7 +61,7 @@ void Link::tick(double now) {
         paused_ = background_ = false;
         level_ = NoLevel;
         stage_ = Trying;
-        if (!net_.connect(ip_, old_ ? Unet::kFirst : Unet::kPatched)) return end(NotFound, "no socket");
+        if (!net_.connect(ip_, old_ ? kFirst : kPatched)) return end(NotFound, "no socket");
     }
     net_.tick(now);
     Unet::Event e;

@@ -1,7 +1,7 @@
-// Unity's old network library as the game uses it: one connection over UDP with two channels (docs/PROTOCOL.md).
-// Channel 0 is reliable and keeps the order; channel 1 carries only the newest state.
+// Unity's old network library as the games use it: one connection over UDP with two channels (docs/PROTOCOL.md of Frantics).
+// Channel 0 is reliable and keeps the order; channel 1 carries only the newest state, or whatever arrives.
 #pragma once
-#include "../../../knowledge-is-power/port/core/transport.hpp"
+#include "../../apps/knowledge-is-power/port/core/transport.hpp"
 
 #include <cstdint>
 #include <deque>
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace frantics {
+namespace playlink {
 
 using Bytes = std::vector<uint8_t>;
 
@@ -21,13 +21,15 @@ public:
     struct Settings {
         uint32_t check;                                     // number that both sides work out from their settings
         double ping;                                        // seconds between pings
+        int port;
+        double connectTimeout = 2, disconnectTimeout = 2;
+        int attempts = 10;
+        size_t packet = 1440;
+        double ackDelay = 0.02;
+        bool states = true;                                 // channel 1 is a StateUpdate, otherwise Unreliable
+        size_t largest() const { return packet - 40; }
     };
-    static const Settings kPatched, kFirst;                 // of version 1.02 and later of the game, and of the first one
-
-    static constexpr int kPort = 7655;
-    static constexpr double kConnectTimeout = 1.5, kDisconnectTimeout = 5, kResend = 1.2, kReducedPing = 0.1, kAckDelay = 0.02, kSendDelay = 0.01;
-    static constexpr int kAttempts = 5;
-    static constexpr size_t kPacket = 1500, kLargest = 1460;
+    static constexpr double kResend = 1.2, kReducedPing = 0.1, kSendDelay = 0.01;
 
     explicit Unet(kip::IUdp& udp) : udp_(udp) {}
 
@@ -85,8 +87,7 @@ private:
     uint16_t nextId_ = 1, sendEnd_ = 32;                    // last number that the other side can acknowledge
     uint32_t sendBits_ = 0;
     uint8_t orderNumber_ = 0, stateNumber_ = 0;
-    Bytes state1_;                                          // the newest state, waiting
-    bool haveState_ = false;
+    std::deque<Bytes> loose_;                               // for channel 1; only the newest when these are states
 
     // What it receives.
     uint16_t takeEnd_ = 32;
@@ -100,4 +101,4 @@ private:
     double ackAt_ = 0;
 };
 
-} // namespace frantics
+} // namespace playlink

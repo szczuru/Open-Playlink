@@ -1,9 +1,13 @@
 // The phone's side of a game of Frantics: joins the PS4, follows its minigames and keeps the players and the state of the current one.
 #pragma once
-#include "unet.hpp"
 #include "wire.hpp"
+#include "../../../../shared/net/unet.hpp"
 
 namespace frantics {
+
+using playlink::Unet;
+constexpr int kPort = 7655;
+constexpr Unet::Settings kPatched{0x1e52e2b7, 0.5, kPort, 1.5, 5, 5, 1500, 0.02}, kFirst{0x8b8c60b5, 1.5, kPort, 1.5, 5, 5, 1500, 0.02};       // of version 1.02 and later of the game, and of the first one
 
 class Link {
 public:

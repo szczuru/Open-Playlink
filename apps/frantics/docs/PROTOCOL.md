@@ -1,6 +1,6 @@
 # Połączenie Frantics z PS4
 
-Opis powstał z analizy aplikacji 1.8 (numer 22247, Unity 2018.4, IL2CPP). Kod: `port/core/unet.*`, `wire.*`, `link.*`.
+Opis powstał z analizy aplikacji 1.8 (numer 22247, Unity 2018.4, IL2CPP). Kod: `shared/net/unet.*`, `port/core/wire.*`, `link.*`.
 
 ## Szukanie konsoli
 

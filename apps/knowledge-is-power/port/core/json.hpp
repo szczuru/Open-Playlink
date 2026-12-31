@@ -28,6 +28,7 @@ public:
 
     Type type() const { return type_; }
     bool isObject() const { return type_ == Object; }
+    bool isNull() const { return type_ == Null; }
     const Json& operator[](const char* key) const;   // Null when absent
     const std::vector<Json>& items() const { return arr_; }
     const std::vector<std::pair<std::string, Json>>& members() const { return obj_; }

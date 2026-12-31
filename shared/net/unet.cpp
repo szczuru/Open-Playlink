@@ -3,10 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace frantics {
-
-const Unet::Settings Unet::kPatched{0x1e52e2b7, 0.5};
-const Unet::Settings Unet::kFirst{0x8b8c60b5, 1.5};
+namespace playlink {
 
 static constexpr size_t kHeader = 12;
 static uint16_t two(const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); }
@@ -26,10 +23,10 @@ static bool getLength(const uint8_t*& p, const uint8_t* end, size_t& n) {
 }
 
 void Unet::reset() {
-    queue_.clear(); flying_.clear(); early_.clear(); packets_.assign(512, false);
+    queue_.clear(); loose_.clear(); flying_.clear(); early_.clear(); packets_.assign(512, false);
     nextId_ = 1; sendEnd_ = takeEnd_ = 32; sendBits_ = takeBits_ = 0;
     orderNumber_ = stateNumber_ = 0; wantedNumber_ = 1;
-    haveState_ = anyPacket_ = anyState_ = false;
+    anyPacket_ = anyState_ = false;
     acksLeft_ = 0; attempts_ = 0; theirs_ = theirSession_ = 0; theirTime_ = 0; theirTimeAt_ = 0; trip_ = 0.1;
     uint16_t r[2] = {1, 1};
     if (random) random(r, sizeof r);
@@ -49,7 +46,7 @@ bool Unet::connect(uint32_t ip, const Settings& s) {
 
 bool Unet::listen(const Settings& s) {
     close();
-    if (!udp_.open(kPort)) return false;
+    if (!udp_.open(s.port)) return false;
     reset();
     settings_ = s;
     state_ = Listening;
@@ -62,7 +59,7 @@ void Unet::system(uint8_t type) {
 }
 
 void Unet::flush() {
-    if (!out_.empty()) udp_.sendTo(ip_, kPort, out_.data(), (int)out_.size());
+    if (!out_.empty()) udp_.sendTo(ip_, settings_.port, out_.data(), (int)out_.size());
     out_.clear();
 }
 
@@ -90,8 +87,8 @@ bool Unet::next(Event& e) {
 }
 
 bool Unet::send(int channel, Bytes data) {
-    if (state_ != Open || data.empty() || data.size() > kLargest) return false;
-    if (channel) { state1_ = std::move(data); haveState_ = true; }
+    if (state_ != Open || data.empty() || data.size() > settings_.largest()) return false;
+    if (channel) { if (settings_.states) loose_.clear(); loose_.push_back(std::move(data)); }
     else queue_.push_back(std::move(data));
     return true;
 }
@@ -120,8 +117,8 @@ void Unet::tick(double now) {
     for (int n, i = 0; i < 256 && state_ != Closed && (n = udp_.receive(buffer, sizeof buffer, ip)) > 0; ++i) take(buffer, (size_t)n, ip);
 
     if (state_ == Connecting) {
-        if (tried_ >= 0 && now - tried_ < kConnectTimeout) return;
-        if (attempts_++ >= kAttempts) { end(Timeout); return; }
+        if (tried_ >= 0 && now - tried_ < settings_.connectTimeout) return;
+        if (attempts_++ >= settings_.attempts) { end(Timeout); return; }
         tried_ = now;
         const uint16_t keep = packet_;
         system(1); put4(out_, 0); put4(out_, settings_.check);
@@ -130,7 +127,7 @@ void Unet::tick(double now) {
         return;
     }
     if (state_ != Open) return;
-    if (now - heard_ > kDisconnectTimeout) { end(Timeout); return; }
+    if (now - heard_ > settings_.disconnectTimeout) { end(Timeout); return; }
     if (now - pinged_ >= pingEvery_) { ping(now); pingEvery_ = settings_.ping; }
     if (now - flushed_ < kSendDelay) return;
     flushed_ = now;
@@ -139,7 +136,7 @@ void Unet::tick(double now) {
     const double due = resend();
     bool any = false;
     auto room = [&](size_t n) {
-        if (any && out_.size() + n > kPacket - 28) { flush(); any = false; }
+        if (any && out_.size() + n > settings_.packet - 28) { flush(); any = false; }
         if (!any) { header(); any = true; }
     };
     for (auto& f : flying_) {
@@ -175,17 +172,17 @@ void Unet::tick(double now) {
         out_.insert(out_.end(), f.body.begin(), f.body.end());
         flying_.push_back(std::move(f));
     }
-    if (haveState_) {
-        haveState_ = false;
-        room(state1_.size() + 4);
+    for (; !loose_.empty(); loose_.pop_front()) {
+        const Bytes& b = loose_.front();
+        room(b.size() + 4);
         out_.push_back(1);
-        putLength(out_, state1_.size() + 1);
-        out_.push_back(++stateNumber_);
-        out_.insert(out_.end(), state1_.begin(), state1_.end());
+        putLength(out_, b.size() + settings_.states);
+        if (settings_.states) out_.push_back(++stateNumber_);
+        out_.insert(out_.end(), b.begin(), b.end());
     }
     if (!any && acksLeft_ && now >= ackAt_) { header(); any = true; }
     if (any) {
-        if (acksLeft_) { --acksLeft_; ackAt_ = now + kAckDelay; }
+        if (acksLeft_) { --acksLeft_; ackAt_ = now + settings_.ackDelay; }
         flush();
     }
 }
@@ -258,7 +255,7 @@ void Unet::acknowledged(uint16_t end, uint32_t bits) {
 
 bool Unet::fresh(uint16_t id) {
     acksLeft_ = 3;
-    if (ackAt_ < now_) ackAt_ = now_ + kAckDelay;
+    if (ackAt_ < now_) ackAt_ = now_ + settings_.ackDelay;
     while ((int16_t)(id - takeEnd_) > 0) { takeBits_ <<= 8; takeEnd_ = (uint16_t)(takeEnd_ + 8); }
     const uint16_t back = (uint16_t)(takeEnd_ - id);
     if (back >= 32 || takeBits_ >> back & 1) return false;
@@ -291,6 +288,7 @@ void Unet::messages(const uint8_t* p, size_t n) {
 void Unet::message(int channel, const uint8_t* p, size_t n) {
     if (!n) return;
     if (channel == 0) ordered(*p, {Bytes(p + 1, p + n)});
+    else if (channel == 1 && !settings_.states) deliver(1, Bytes(p, p + n));
     else if (channel == 1 && (!anyState_ || (int8_t)(*p - seenState_) > 0)) { anyState_ = true; seenState_ = *p; deliver(1, Bytes(p + 1, p + n)); }
 }
 
@@ -302,4 +300,4 @@ void Unet::ordered(uint8_t number, std::vector<Bytes> parts) {
     }
 }
 
-} // namespace frantics
+} // namespace playlink

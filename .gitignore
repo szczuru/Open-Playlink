@@ -21,6 +21,7 @@ build/
 /apps/planet-of-the-apes/port/platform/deck/planet-of-the-apes
 /apps/frantics/port/platform/deck/frantics
 /apps/thats-you/port/platform/deck/thats-you
+/apps/wordhunters/port/platform/deck/wordhunters
 build-*/
 *.map
 /_site/

@@ -38,6 +38,7 @@ struct Text : Graphic {
     int font = 0, align = 0;                                // left, centre, right; three rows of them
     float size = 14, gap = 1, low = 0, high = 0;            // high above 0: the size is chosen to fit
     bool longer = false, taller = false, upper = false, under = false;
+    bool whole = false;                                     // smaller when a word is wider than the place, instead of cutting it
     float extra = 0, margin[4] = {};                        // between lines, in units of the font; left, top, right, bottom
     Colour top, bottom;                                     // on top of the colour, when `fades`
     bool fades = false;

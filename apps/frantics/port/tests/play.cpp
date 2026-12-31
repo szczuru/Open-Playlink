@@ -44,7 +44,7 @@ struct Socket : kip::IUdp {
     bool sendTo(uint32_t ip, int port, const uint8_t* d, int n) override {
         if (!server && port == 987) { ++net.probes; return true; }
         game = true;
-        if (!server) CHECK(ip == kPs4 && port == Unet::kPort);
+        if (!server) CHECK(ip == kPs4 && port == kPort);
         if (!net.reachable || rand() % 100 < net.loss) return true;
         (server ? net.toClient : net.toServer).emplace_back(d, d + n);
         return true;
@@ -77,7 +77,7 @@ struct Console {
     bool over = false, here = true;
     double found = 0;
 
-    Console() { unet.random = [](void* to, size_t n) { for (size_t i = 0; i < n; ++i) ((uint8_t*)to)[i] = (uint8_t)rand(); }; unet.listen(Unet::kPatched); }
+    Console() { unet.random = [](void* to, size_t n) { for (size_t i = 0; i < n; ++i) ((uint8_t*)to)[i] = (uint8_t)rand(); }; unet.listen(kPatched); }
     void put(int type, const Bytes& b, int channel = 0) { for (Bytes& p : frame(type, b)) unet.send(channel, std::move(p)); }
     void manage(int message, const Bytes& b) { put(typeOf(Manager, message), b); }
     void player(const PlayerInfo& p) { Writer w; writePlayer(w, p, false); manage(PlayerData, w.data); }
@@ -105,7 +105,7 @@ struct Console {
         Unet::Event e;
         while (unet.next(e)) {
             if (e.kind == Unet::Event::Connected) { ++connects; frames[0].clear(); frames[1].clear(); }
-            else if (e.kind == Unet::Event::Disconnected) { ++gone; unet.listen(Unet::kPatched); }
+            else if (e.kind == Unet::Event::Disconnected) { ++gone; unet.listen(kPatched); }
             else {
                 std::vector<Unframer::Message> in;
                 CHECK(frames[e.channel & 1].take(e.data, in));

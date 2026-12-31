@@ -219,8 +219,18 @@ void Stage::fit(Text& t, float w, float h) {
     const int font = t.font < (int)fonts.size() ? fonts[(size_t)t.font] : 0;
     const bool far = painter.distances(font);
     auto lay = [&](float size) { t.used = size; t.lines = painter.lay(font, size, words, wrap); };
-    if (t.high <= 0) { lay(t.size); return; }
+    auto widest = [&](float size) {
+        float w = 0;
+        for (size_t a = 0, b; a < words.size(); a = b + 1) { b = std::min(words.find_first_of(" \n", a), words.size()); w = std::max(w, painter.measure(font, size, words.substr(a, b - a)).x); }
+        return w;
+    };
+    if (t.high <= 0) {
+        const float word = t.whole && wrap > 0 ? widest(t.size) : 0;
+        lay(word > wrap ? t.size * wrap / word * 0.98f : t.size);
+        return;
+    }
     auto fits = [&](float size) {
+        if (t.whole && wrap > 0 && widest(size) > wrap) return false;
         lay(size);
         const float line = painter.lineHeight(font, size);
         const float step = far ? painter.lineStep(font, size) * t.gap + t.extra * painter.unit(font) * size : line * t.gap;

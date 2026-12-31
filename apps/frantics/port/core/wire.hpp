@@ -1,46 +1,19 @@
 // The messages of Frantics inside those of the network library (docs/PROTOCOL.md): numbers as Unity packs them, the states that the PS4 keeps
 // for every phone and the kinds of messages of each minigame.
 #pragma once
-#include <cstdint>
+#include "../../../../shared/net/hlapi.hpp"
+
 #include <map>
 #include <string>
 #include <vector>
 
 namespace frantics {
 
-using Bytes = std::vector<uint8_t>;
-
-class Writer {
-public:
-    Bytes data;
-    Writer& u8(int v) { data.push_back((uint8_t)v); return *this; }
-    Writer& u16(int v) { return u8(v).u8(v >> 8); }
-    Writer& i32(int32_t v) { return u16(v & 0xFFFF).u16((uint32_t)v >> 16); }
-    Writer& real(float v);
-    Writer& half(float v);
-    Writer& packed(uint32_t v);
-    Writer& string(const std::string& s);
-    Writer& bytes(const Bytes& b);
-};
-
-class Reader {
-public:
-    Reader(const uint8_t* p, size_t n) : p_(p), end_(p + n) {}
-    explicit Reader(const Bytes& b) : Reader(b.data(), b.size()) {}
-    bool good() const { return good_; }
-    size_t left() const { return (size_t)(end_ - p_); }
-    int u8();
-    int u16() { int a = u8(); return a | u8() << 8; }
-    int32_t i32() { uint32_t a = (uint32_t)u16(); return (int32_t)(a | (uint32_t)u16() << 16); }
-    float real();
-    uint64_t packed();
-    std::string string() { return text((size_t)u16()); }
-    Bytes bytes();
-private:
-    std::string text(size_t n);
-    const uint8_t *p_, *end_;
-    bool good_ = true;
-};
+using playlink::Bytes;
+using playlink::frame;
+using playlink::Reader;
+using playlink::Unframer;
+using playlink::Writer;
 
 // The minigames in the order of the list in the game; their number is part of every message.
 enum Level : uint8_t { Cust, Auction, AuctionBC, Kings, Chair, Heavy, Hot, Psycho, Flap, Jog, Trappy, Bouncy, Walk, Prison, Secret, Ice, Chu, Lock,
@@ -92,17 +65,6 @@ private:
 struct Scene { std::string name; bool additive = false, loading = false, started = false; };
 struct PlayerInfo { std::string guid; int avatar = -1, colour = -1; Bytes photo; bool gone = false, again = false; std::string name, sku; int build = 0;
                     std::string session; bool computer = false; std::string game; };
-
-// Messages inside those of the network library: size, type, contents; long ones in pieces.
-std::vector<Bytes> frame(int type, const Bytes& contents);
-class Unframer {
-public:
-    struct Message { int type; Bytes data; };
-    bool take(const Bytes& packet, std::vector<Message>& out);
-    void clear() { pieces_.clear(); }
-private:
-    Bytes pieces_;
-};
 
 PlayerInfo readPlayer(Reader& r, bool second);
 void writePlayer(Writer& w, const PlayerInfo& p, bool second);

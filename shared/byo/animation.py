@@ -117,8 +117,8 @@ def _place(r):
     r.unpack("10f")
 
 
-def clip(r, ways):
-    """ways: checksum -> way of an object below the animator"""
+def clip(r, ways, older=False):
+    """ways: checksum -> way of an object below the animator; older: before Unity 2018.3"""
     r.string()
     _flags(r, 3)
     if any(r.unpack("i") for _ in range(7)):
@@ -134,13 +134,16 @@ def clip(r, ways):
     stream, streamed = _numbers(r, "I"), r.unpack("I")
     frames, dense, rate, begin = r.unpack("iIff")
     samples, constant = _numbers(r, "f"), _numbers(r, "f")
+    if older:
+        _list(r, lambda: r.unpack("3I"))
     start, stop = r.unpack("2f")
     r.unpack("4f")
     _numbers(r, "i"), _list(r, lambda: r.unpack("2f")), _numbers(r, "f")
     repeats = _flags(r, 11)[1]
     bindings = _list(r, lambda: (r.unpack("2I"), ugui.pointer(r), r.unpack("i"), r.unpack("2B"), r.align()))
     pictures = _list(r, lambda: ugui.pointer(r))
-    _flags(r, 2)
+    if not older:
+        _flags(r, 2)
     events = _list(r, lambda: (r.unpack("f"), r.string(), r.string(), ugui.pointer(r), r.unpack("f"), r.unpack("i"), r.unpack("i")))
 
     curves = [[] for _ in range(streamed + dense + len(constant))]
