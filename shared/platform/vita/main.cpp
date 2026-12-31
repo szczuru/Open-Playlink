@@ -234,7 +234,8 @@ public:
             SceMotionState m{};
             SceMotionSensorState raw[4]{};
             if (sceMotionGetState(&m) >= 0 && sceMotionGetSensorState(raw, 1) >= 0) {
-                Motion now{{m.acceleration.x, m.acceleration.y, m.acceleration.z}, {raw[0].accelerometer.x, raw[0].accelerometer.y, raw[0].accelerometer.z}};
+                Motion now{{m.acceleration.x, m.acceleration.y, m.acceleration.z}, {raw[0].accelerometer.x, raw[0].accelerometer.y, raw[0].accelerometer.z},
+                           {m.angularVelocity.x, m.angularVelocity.y, m.angularVelocity.z}};
                 program.motion(now);
             }
         }

@@ -107,7 +107,7 @@ public:
         SDL_Event e;
         while (SDL_PollEvent(&e)) switch (e.type) {
             case SDL_QUIT: return false;
-            case SDL_CONTROLLERDEVICEADDED: if (auto* c = SDL_GameControllerOpen(e.cdevice.which)) { pads_.insert(c); if (kMotion) SDL_GameControllerSetSensorEnabled(c, SDL_SENSOR_ACCEL, SDL_TRUE); } break;
+            case SDL_CONTROLLERDEVICEADDED: if (auto* c = SDL_GameControllerOpen(e.cdevice.which)) { pads_.insert(c); if (kMotion) for (auto s : {SDL_SENSOR_ACCEL, SDL_SENSOR_GYRO}) SDL_GameControllerSetSensorEnabled(c, s, SDL_TRUE); } break;
             case SDL_CONTROLLERDEVICEREMOVED:
                 if (auto* c = SDL_GameControllerFromInstanceID(e.cdevice.which)) { SDL_GameControllerClose(c); pads_.erase(c); }
                 letGo();
@@ -138,6 +138,8 @@ public:
             if (kMotion && !keyboard_.open() && SDL_GameControllerIsSensorEnabled(c, SDL_SENSOR_ACCEL) && SDL_GameControllerGetSensorData(c, SDL_SENSOR_ACCEL, a, 3) == 0 && (a[0] != 0 || a[1] != 0 || a[2] != 0)) {
                 Motion m{{-a[0] / SDL_STANDARD_GRAVITY, a[2] / SDL_STANDARD_GRAVITY, -a[1] / SDL_STANDARD_GRAVITY}, {}};
                 std::copy_n(m.gravity, 3, m.acceleration);
+                float w[3];
+                if (SDL_GameControllerIsSensorEnabled(c, SDL_SENSOR_GYRO) && SDL_GameControllerGetSensorData(c, SDL_SENSOR_GYRO, w, 3) == 0) { m.turn[0] = w[0]; m.turn[1] = -w[2]; m.turn[2] = w[1]; }
                 program_.motion(m);
             }
             int i = 0;

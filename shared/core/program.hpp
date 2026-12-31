@@ -40,7 +40,10 @@ struct Sound {
 
 // How the device is held, in units of the gravity of the earth. x goes to the right of the screen, y to its top and z out of it towards the
 // player: a device that lies on a table has a gravity of 0, 0, -1.
-struct Motion { float gravity[3] = {}, acceleration[3] = {}; };         // the second one with shakes; at rest both are the same
+struct Motion {
+    float gravity[3] = {}, acceleration[3] = {};            // the second one with shakes; at rest both are the same
+    float turn[3] = {};                 // radians per second about the same axes, counterclockwise for the one an axis points at
+};
 
 enum class Button { Accept, Back, Menu, Extra, View, Address, LeftShoulder, RightShoulder, Up, Down, Left, Right };
 

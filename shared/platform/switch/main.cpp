@@ -219,7 +219,9 @@ private:
         HidSixAxisSensorState s{};
         if (!hidGetSixAxisSensorStates(sensors_[which], &s, 1) || !s.sampling_number) return;
         const HidVector& a = s.acceleration;
-        program.motion({{a.x, a.y, a.z}, {a.x, a.y, a.z}});
+        const HidVector& w = s.angular_velocity;            // in full turns
+        constexpr float turn = 6.2831853f;
+        program.motion({{a.x, a.y, a.z}, {a.x, a.y, a.z}, {w.x * turn, w.y * turn, w.z * turn}});
     }
 
     HidSixAxisSensorHandle sensors_[4]{};

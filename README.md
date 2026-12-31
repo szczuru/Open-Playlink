@@ -22,6 +22,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Wordhunters / Łowcy słów](apps/wordhunters) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Chimparty / Szymparty](apps/chimparty) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Melbits World](apps/melbits-world) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Erica](apps/erica) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 
 ## Bez plików z gier
 

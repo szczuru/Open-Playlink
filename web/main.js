@@ -62,6 +62,7 @@ const GAMES = {
   wordhunters: ['#2434a0', '<circle cx="20" cy="20" r="14"/><path d="M30 30l12 12M13 15l3.5 10 3.5-8 3.5 8L27 15"/>'],
   chimparty: ['#1f7f9c', '<circle cx="24" cy="24" r="13"/><circle cx="8" cy="24" r="4"/><circle cx="40" cy="24" r="4"/><path d="M19 20v.1M29 20v.1M17 28c4 5 10 5 14 0"/>'],
   'melbits-world': ['#d94fb8', '<path d="M12 38V22a12 12 0 0 1 24 0v16z"/><path d="M15 13 11 5M33 13l4-8M19 22v.1M29 22v.1M18 28c3 4 9 4 12 0"/>'],
+  erica: ['#3b4a7a', '<rect x="12" y="4" width="20" height="34" rx="4"/><path d="M22 24c-6 0-5-6 0-7s5-7-1-7M22 24l8 18M22 24l14 8"/>'],
 };
 const OTHER = ['#4a5a86', '<rect x="8" y="14" width="32" height="20" rx="8"/><path d="M16 20v8M12 24h8M31 24v.1M36 24v.1"/>'];
 const SHAPES = {

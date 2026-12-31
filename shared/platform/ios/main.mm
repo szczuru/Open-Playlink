@@ -235,6 +235,9 @@ private:
     now.gravity[2] = (float)g.z;
     turned(g.x + a.x, g.y + a.y, now.acceleration);
     now.acceleration[2] = (float)(g.z + a.z);
+    const CMRotationRate w = m.rotationRate;
+    turned(w.x, w.y, now.turn);
+    now.turn[2] = (float)w.z;
     _program->motion(now);
 }
 

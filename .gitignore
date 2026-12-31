@@ -24,6 +24,7 @@ build/
 /apps/wordhunters/port/platform/deck/wordhunters
 /apps/chimparty/port/platform/deck/chimparty
 /apps/melbits-world/port/platform/deck/melbits-world
+/apps/erica/port/platform/deck/erica
 build-*/
 *.map
 /_site/
