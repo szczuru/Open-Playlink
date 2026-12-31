@@ -4,12 +4,12 @@
 
 namespace kip::wire {
 
-static const uint8_t kJoin[7] = {0x0c, 0x89, 0xe8, 0x84, 0x61, 0x03, 0xf4};
-static const uint8_t kJoinOk[7] = {0x4e, 0xdd, 0x96, 0x66, 0x3b, 0x27, 0x4f};
-static const uint8_t kJoinRefused[7] = {0xe5, 0x58, 0xfc, 0x89, 0x5c, 0x8d, 0xf0};
-static const uint8_t kPart[2] = {0xae, 0x7f};
-static const uint8_t kAck[2] = {0x8a, 0x33};
-static const uint8_t kEnvelope[2] = {0x33, 0x29};
+Marks marks = {
+    {0x0c, 0x89, 0xe8, 0x84, 0x61, 0x03, 0xf4},
+    {0x4e, 0xdd, 0x96, 0x66, 0x3b, 0x27, 0x4f},
+    {0xe5, 0x58, 0xfc, 0x89, 0x5c, 0x8d, 0xf0},
+    {0xae, 0x7f}, {0x8a, 0x33}, {0x33, 0x29},
+};
 static const uint8_t kBatch[4] = {0x84, 0x12, 0x40, 0xee};
 static const uint8_t kBatchEnd[2] = {0x32, 0x90};
 static const uint8_t kBig[8] = {0xfa, 0x73, 0x6e, 0xdf, 0xb5, 0x3b, 0xcf, 0xe4};
@@ -22,7 +22,7 @@ static int32_t get32(const uint8_t* p) {
 
 Bytes makeJoin(uint8_t userData, const std::string& uid) {
     Bytes b;
-    put(b, kJoin, 7);
+    put(b, marks.join, 7);
     b.push_back(userData);
     put32(b, (int32_t)uid.size());
     put(b, uid.data(), uid.size());
@@ -30,13 +30,13 @@ Bytes makeJoin(uint8_t userData, const std::string& uid) {
 }
 
 bool parseJoinResponse(const uint8_t* p, int n, uint8_t& userData) {
-    if (n < 8 || memcmp(p, kJoinOk, 7)) return false;
+    if (n < 8 || memcmp(p, marks.joinOk, 7)) return false;
     userData = p[7];
     return true;
 }
 
 bool parseJoinRefusal(const uint8_t* p, int n, int& reason) {
-    if (n < 8 || memcmp(p, kJoinRefused, 7)) return false;
+    if (n < 8 || memcmp(p, marks.joinRefused, 7)) return false;
     reason = p[7];
     return true;
 }
@@ -44,14 +44,14 @@ bool parseJoinRefusal(const uint8_t* p, int n, int& reason) {
 Bytes makePart(int id, int numParts, int index, int offset, const uint8_t* data, int size) {
     Bytes b;
     b.reserve(kPartHeader + size);
-    put(b, kPart, 2);
+    put(b, marks.part, 2);
     for (int v : {id, numParts, index, size, offset}) put32(b, v);
     put(b, data, size);
     return b;
 }
 
 bool parsePart(const uint8_t* p, int n, Part& o) {
-    if (n <= kPartHeader || memcmp(p, kPart, 2)) return false;
+    if (n <= kPartHeader || memcmp(p, marks.part, 2)) return false;
     o = {get32(p + 2), get32(p + 6), get32(p + 10), get32(p + 14), get32(p + 18), p + kPartHeader};
     return o.numParts >= 1 && o.numParts <= kMaxParts && o.index >= 0 && o.index < o.numParts && o.size > 0
         && o.size <= n - kPartHeader && o.offset >= 0 && o.offset <= kMaxTransfer - o.size;
@@ -59,14 +59,14 @@ bool parsePart(const uint8_t* p, int n, Part& o) {
 
 Bytes makeAck(const Ack& a) {
     Bytes b;
-    put(b, kAck, 2);
+    put(b, marks.ack, 2);
     put32(b, a.transferId);
     for (uint64_t m : a.missing) { put32(b, (int32_t)(uint32_t)m); put32(b, (int32_t)(uint32_t)(m >> 32)); }
     return b;
 }
 
 bool parseAck(const uint8_t* p, int n, Ack& o) {
-    if (n < 38 || memcmp(p, kAck, 2)) return false;
+    if (n < 38 || memcmp(p, marks.ack, 2)) return false;
     o.transferId = get32(p + 2);
     for (int i = 0; i < 4; ++i)
         o.missing[i] = (uint64_t)(uint32_t)get32(p + 6 + 8 * i) | (uint64_t)(uint32_t)get32(p + 10 + 8 * i) << 32;
@@ -76,7 +76,7 @@ bool parseAck(const uint8_t* p, int n, Ack& o) {
 Bytes makeEnvelope(const Transfer& t) {
     Bytes b;
     b.reserve(t.data.size() + 10);
-    put(b, kEnvelope, 2);
+    put(b, marks.envelope, 2);
     put32(b, t.id);
     put32(b, (int)t.data.size());
     put(b, t.data.data(), t.data.size());
@@ -106,7 +106,7 @@ static bool parseBatch(const uint8_t* b, size_t n, std::vector<Transfer>& out) {
 }
 
 bool parseTransfers(const Bytes& b, std::vector<Transfer>& out) {
-    if (b.size() < 10 || memcmp(b.data(), kEnvelope, 2)) return false;
+    if (b.size() < 10 || memcmp(b.data(), marks.envelope, 2)) return false;
     int size = get32(&b[6]);
     if (size < 0 || (size_t)size > b.size() - 10) return false;
     // A batch travels inside an envelope that has an id of its own.

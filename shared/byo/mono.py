@@ -6,7 +6,8 @@ import json
 
 
 class Classes:
-    def __init__(self, path):
+    def __init__(self, path, weights=True):
+        self.key = "4fi2f" if weights else "4f"         # Unity 2017 knows no weights
         with open(path, encoding="utf-8") as f:
             self.table = json.load(f)
 
@@ -34,7 +35,7 @@ class Classes:
             r.align()
             return v
         if kind == "curve":                     # time, value, slopes in and out, how they are weighted, two weights
-            keys = [r.unpack("4fi2f")[:4] for _ in range(r.unpack("i"))]
+            keys = [r.unpack(self.key)[:4] for _ in range(r.unpack("i"))]
             r.unpack("3i")
             return keys
         if kind == "gradient":

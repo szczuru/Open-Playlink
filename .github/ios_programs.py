@@ -41,6 +41,7 @@ PROGRAMS = {
     "ticket-to-ride": ("apps/ticket-to-ride/port", "", own("ticket-to-ride")),
     "planet-of-the-apes": ("apps/planet-of-the-apes/port", "", own("planet-of-the-apes")),
     "frantics": ("apps/frantics/port", "", own("frantics")),
+    "thats-you": ("apps/thats-you/port", "", own("thats-you")),
 }
 
 

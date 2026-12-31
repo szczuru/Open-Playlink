@@ -21,6 +21,10 @@ constexpr int kMaxTransfer = 0x40000;
 constexpr int kJsonTransferId = -7503;
 constexpr int kHeartbeatId = -1;
 
+// The marks that begin the datagrams. Each game of this family has its own; those of Knowledge is Power are the default.
+struct Marks { uint8_t join[7], joinOk[7], joinRefused[7], part[2], ack[2], envelope[2]; };
+extern Marks marks;                     // to be changed only before the first connection
+
 enum class Refusal { NotAllowed = 1, NoFreeSlots = 2, OnlyOneAllowed = 3, HotSpotEstablished = 4 };
 
 struct Part { int transferId, numParts, index, size, offset; const uint8_t* data; };

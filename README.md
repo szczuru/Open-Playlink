@@ -18,6 +18,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 | [Frantics](apps/frantics) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [That's You! / To Jesteś Ty!](apps/thats-you) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
 
 ## Bez plików z gier
 
