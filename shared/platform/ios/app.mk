@@ -42,7 +42,7 @@ $(APP)/$(NAME): $(OBJECTS)
 
 $(APP)/Info.plist: $(HERE)/Info.plist $(APP_ROOT)/app.json Makefile
 	mkdir -p $(APP)
-	sed -e 's/@VERSION@/$(VERSION)/; s/@PLATFORM@/$(PLATFORM)/; s/@MINIMUM@/$(MINIMUM)/; s/@TITLE@/$(TITLE)/; s/@NAME@/$(NAME)/; s/@APP@/$(FOLDER)/' \
+	sed -e 's/@VERSION@/$(VERSION)/; s/@PLATFORM@/$(PLATFORM)/; s/@MINIMUM@/$(MINIMUM)/; s/@TITLE@/$(subst ','\'',$(TITLE))/; s/@NAME@/$(NAME)/; s/@APP@/$(FOLDER)/' \
 		-e 's:@ORIENTATIONS@:$(foreach o,$(ORIENTATIONS),<string>UIInterfaceOrientation$(o)</string>):' $< > $@
 	plutil -lint $@
 
