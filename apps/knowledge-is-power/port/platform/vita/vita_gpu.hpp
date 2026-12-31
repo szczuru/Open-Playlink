@@ -13,12 +13,14 @@
 class VitaGpu : public kip::Gpu {
 public:
     // One block of video memory for all pictures: the system gives out nothing smaller than 256 KB.
-    bool start() {
+    // `more` bytes of the ordinary memory help when that one is full; without them there is just less room.
+    bool start(unsigned more = 0) {
         for (size_ = 72u << 20; size_ >= 16u << 20; size_ -= 8u << 20) {
             block_ = sceKernelAllocMemBlock("kip_pictures", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, size_, nullptr);
             if (block_ < 0) continue;
             if (sceKernelGetMemBlockBase(block_, &base_) >= 0 && sceGxmMapMemory(base_, size_, SCE_GXM_MEMORY_ATTRIB_READ) >= 0) {
                 holes_ = {{0, size_}};
+                if (more) extend(more);
                 return true;
             }
             sceKernelFreeMemBlock(block_);
@@ -26,7 +28,10 @@ public:
         size_ = 0;
         return false;
     }
-    size_t size() const { return size_; }
+    size_t size() const { return size_ + more_; }
+    // The chip works on the last picture while the program goes on; it is waited for before anything that it reads changes.
+    void drawn() { busy_ = true; }
+    void settle() { if (busy_) vita2d_wait_rendering_done(); busy_ = false; }
     float top = 0;              // rows above the canvas
 
     int create(int w, int h, const uint32_t* px, int stride) override {
@@ -49,6 +54,7 @@ public:
         return 0;
     }
     void update(int id, int x, int y, int w, int h, const uint32_t* px, int stride) override {
+        settle();
         const Picture& p = pictures_[id];
         uint32_t* to = pixels(p) + (size_t)y * wide(p.w) + x;
         for (int j = 0; j < h; ++j) memcpy(to + (size_t)j * wide(p.w), px + (size_t)j * stride, (size_t)w * 4);
@@ -56,6 +62,7 @@ public:
     void release(int id) override {
         auto i = pictures_.find(id);
         if (i == pictures_.end()) return;
+        settle();
         give(i->second.at, room(i->second.w, i->second.h));
         pictures_.erase(i);
     }
@@ -76,7 +83,13 @@ private:
     struct Picture { vita2d_texture texture; unsigned at; int w, h; };
     static int wide(int w) { return (w + 7) & ~7; }         // the chip reads rows of whole groups of eight
     static unsigned room(int w, int h) { return ((unsigned)(wide(w) * h) * 4 + 255) & ~255u; }
-    uint32_t* pixels(const Picture& p) const { return reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(base_) + p.at); }
+    uint32_t* pixels(const Picture& p) const { return reinterpret_cast<uint32_t*>(p.at < kMore ? static_cast<uint8_t*>(base_) + p.at : static_cast<uint8_t*>(moreBase_) + (p.at - kMore)); }
+    void extend(unsigned bytes) {
+        const SceUID block = sceKernelAllocMemBlock("more_pictures", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, bytes, nullptr);
+        if (block < 0) return;
+        if (sceKernelGetMemBlockBase(block, &moreBase_) >= 0 && sceGxmMapMemory(moreBase_, bytes, SCE_GXM_MEMORY_ATTRIB_READ) >= 0) { holes_[kMore] = more_ = bytes; return; }
+        sceKernelFreeMemBlock(block);
+    }
     void give(unsigned at, unsigned bytes) {
         auto next = holes_.lower_bound(at);
         if (next != holes_.end() && at + bytes == next->first) { bytes += next->second; next = holes_.erase(next); }
@@ -90,6 +103,10 @@ private:
     SceUID block_ = -1;
     void* base_ = nullptr;
     unsigned size_ = 0;
+    static constexpr unsigned kMore = 1u << 30; // where the places of the second block begin: far from the first, which is filled before it
+    void* moreBase_ = nullptr;
+    unsigned more_ = 0;
+    bool busy_ = false;
     std::map<unsigned, unsigned> holes_;        // free places: start and length
     std::unordered_map<int, Picture> pictures_;
     int last_ = 0;

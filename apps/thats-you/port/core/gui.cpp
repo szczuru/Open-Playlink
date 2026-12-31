@@ -348,7 +348,7 @@ bool Gui::sidesOf(const Node& to, const Node& n, float out[4]) const {
 void Gui::place(Node& n) {
     if (n.stamp == stamp_) return;
     n.stamp = stamp_;
-    if (!n.anchored) return;
+    if (!n.anchored || (following_ && !n.follows)) return;          // those that are placed only once stay
     for (auto& s : n.sides) if (s.to) for (Node* p = s.to; p; p = p->parent) if (p->anchored && p != &n) place(*p);
     // Where it is now, for the sides that are free.
     float px = (float)(n.pivot % 3) * 0.5f, py = 1 - (float)(n.pivot / 3) * 0.5f;
@@ -383,9 +383,9 @@ void Gui::place(Node& n) {
 void Gui::anchor(Node& n, bool all) {
     ++stamp_;
     std::function<void(Node&)> walk = [&](Node& o) { if (o.anchored) place(o); for (auto& k : o.kids) walk(*k); };
-    if (!all) {     // those that are placed only once count as placed
+    following_ = !all;
+    if (!all) {
         if (!marked_) { std::function<void(Node&)> f = [&](Node& o) { if (o.follows) followers_.push_back(&o); for (auto& k : o.kids) f(*k); }; f(root); marked_ = &root; }
-        for (Node* f : followers_) { for (auto& s : f->sides) for (Node* p = s.to; p; p = p->parent) if (!p->follows) p->stamp = stamp_; }
         for (Node* f : followers_) { bool seen = true; for (Node* p = f; p && seen; p = p->parent) seen = p->on; if (seen) place(*f); }
         return;
     }

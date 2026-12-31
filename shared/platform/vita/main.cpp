@@ -306,14 +306,15 @@ static void run(vita2d_pgf* font, VitaGpu& gpu) {
         if (!keyboard.open()) input.poll(*program, (float)std::min(now - last, 0.1));
         last = now;
         if (keyboard.poll(*program)) input.refresh();
-        vita2d_wait_rendering_done();       // the last picture still reads its textures and corners, which may change now
         program->update(now);
         keepAwake(program->playing(), now);
 
+        gpu.settle();                       // the last picture still reads its corners, which are written anew
         vita2d_start_drawing();
         vita2d_clear_screen();
         program->draw();
         vita2d_end_drawing();
+        gpu.drawn();
         vita2d_common_dialog_update();
         vita2d_swap_buffers();
 
@@ -347,7 +348,7 @@ int main() {
     vita2d_set_clear_color(0xFF000000);
     vita2d_pgf* font = vita2d_load_default_pgf();
     static VitaGpu gpu;
-    if (gpu.start()) run(font, gpu);
+    if (gpu.start(48u << 20)) run(font, gpu);
 
     sceNetCtlTerm();
     sceNetTerm();

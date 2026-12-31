@@ -424,12 +424,22 @@ void Kit::reveal(Node& n) {
     if (moved) lay();
 }
 
+// The first one in it that shows a picture and takes touches.
+static Node* pictured(Node& n) {
+    for (auto& k : n.kids) {
+        if (!k->active) continue;
+        if (const auto* g = k->graphic(); g && g->on && !g->through) return k.get();
+        if (Node* f = pictured(*k)) return f;
+    }
+    return nullptr;
+}
+
 bool Kit::reachable(Node& n, bool beyond) {
     auto h = hands_.find(&n);
     if (h == hands_.end() || h->second.deaf || (!h->second.click && !h->second.down) || (n.button && !n.button->on) || !n.visible() || n.strength < 0.1f) return false;
     // What has no picture itself is touched through those in it.
     const Node* of = &n;
-    if (!n.graphic()) n.each([&](Node& k) { if (of == &n && &k != &n && k.graphic() && k.graphic()->on && !k.graphic()->through && k.visible()) of = &k; });
+    if (!n.graphic()) if (const Node* k = pictured(n)) of = k;
     const Vec c = of->world(of->is[0] / 2, of->is[1] / 2);
     if (Node* l = beyond ? list(n) : nullptr; l && l->parent && (room(*l, 0) > 0 || room(*l, 1) > 0)) {
         const Rect& s = l->parent->seen;
@@ -440,10 +450,10 @@ bool Kit::reachable(Node& n, bool beyond) {
     }
     if (c.x < 0 || c.y < 0 || c.x >= whole_.w || c.y >= whole_.h) return false;
     // Something may lie over it.
-    Node* top = handler(under(c.x, c.y));
-    if (top == &n) return true;
-    for (Node* k = under(c.x, c.y); k; k = k->parent) if (k == &n) return true;
-    return !under(c.x, c.y);
+    Node* top = under(c.x, c.y);
+    if (!top || handler(top) == &n) return true;
+    for (Node* k = top; k; k = k->parent) if (k == &n) return true;
+    return false;
 }
 
 Node* Kit::chosen() {

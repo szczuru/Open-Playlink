@@ -48,6 +48,8 @@ struct Text : Graphic {
     std::string laid;
     float wrap = -1, room = -1, used = 0, wide = 0;
     int asked = -1;
+    // The same for what the layout asks: how wide the text is by itself, and how many lines it takes.
+    struct Need { std::string say; int font = -1; float size = 0, wrap = 0, result = 0; bool upper = false; } need[2];
 };
 
 struct Circle : Graphic { bool full = true; float thick = 5; };

@@ -257,14 +257,21 @@ void Stage::fit(Text& t, float w, float h) {
 
 void Stage::wants(Text& t, int axis, float width, float& least, float& wanted) {
     const int font = t.font < (int)fonts.size() ? fonts[(size_t)t.font] : 0;
-    const std::string words = t.upper ? kip::toUpper(t.say) : t.say;
     least = 0;
     const float size = t.high > 0 ? t.high : t.size;
     const float gaps = std::max(0.f, t.margin[axis]) + std::max(0.f, t.margin[axis + 2]);       // negative ones do not count here
-    if (axis == 0) { wanted = 0; for (auto& l : painter.lay(font, size, words)) wanted = std::max(wanted, l.width); wanted = std::ceil(wanted) + gaps; return; }
-    const size_t n = painter.lay(font, size, words, t.longer ? 0 : std::max(width - t.margin[0] - t.margin[2], 1.f)).size();
-    if (painter.distances(font)) wanted = painter.lineHeight(font, size) + (float)(n - 1) * (painter.lineStep(font, size) * t.gap + t.extra * painter.unit(font) * size) + gaps;
-    else wanted = painter.lineHeight(font, size) * (1 + (float)(n - 1) * t.gap);
+    const float wrap = axis == 0 || t.longer ? 0 : std::max(width - t.margin[0] - t.margin[2], 1.f);
+    Text::Need& k = t.need[axis];
+    if (k.font != font || k.size != size || k.wrap != wrap || k.upper != t.upper || k.say != t.say) {
+        const auto lines = painter.lay(font, size, t.upper ? kip::toUpper(t.say) : t.say, wrap);
+        float widest = 0;
+        for (auto& l : lines) widest = std::max(widest, l.width);
+        k = {t.say, font, size, wrap, axis == 0 ? widest : (float)lines.size(), t.upper};
+    }
+    if (axis == 0) { wanted = std::ceil(k.result) + gaps; return; }
+    const float n = k.result;
+    if (painter.distances(font)) wanted = painter.lineHeight(font, size) + (n - 1) * (painter.lineStep(font, size) * t.gap + t.extra * painter.unit(font) * size) + gaps;
+    else wanted = painter.lineHeight(font, size) * (1 + (n - 1) * t.gap);
 }
 
 void Stage::ask(Node& n, int axis) {

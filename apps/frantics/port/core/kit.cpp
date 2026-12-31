@@ -457,10 +457,10 @@ bool Kit::reachable(Node& n) {
     const Vec c = n.world(n.is[0] / 2, n.is[1] / 2);
     if (c.x < 0 || c.y < 0 || c.x >= whole_.w || c.y >= whole_.h) return false;
     // Something may lie over it.
-    Node* top = handler(under(c.x, c.y));
-    if (top == &n) return true;
-    for (Node* k = under(c.x, c.y); k; k = k->parent) if (k == &n) return true;
-    return !under(c.x, c.y);
+    Node* top = under(c.x, c.y);
+    if (!top || handler(top) == &n) return true;
+    for (Node* k = top; k; k = k->parent) if (k == &n) return true;
+    return false;
 }
 
 Node* Kit::chosen() {

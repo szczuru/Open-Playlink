@@ -198,6 +198,7 @@ private:
     Rect pixels_;
     int stamp_ = 0, copies_ = 0;
     std::vector<Node*> followers_;                      // the ones placed at every picture
+    bool following_ = false;                            // only those are being placed
     const Node* marked_ = nullptr;
     std::vector<Item> items_;
     struct Fit { std::string text; float w = -1, h = -1; float size = 0; std::vector<Painter::Line> lines; };
