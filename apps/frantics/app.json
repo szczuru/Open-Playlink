@@ -11,6 +11,7 @@
     "../../shared/byo/package.py",
     "../../shared/byo/ugui.py",
     "../../shared/byo/screens.py",
+    "../../shared/byo/letters.py",
     "../../shared/byo/animation.py",
     "../../shared/byo/bundle.py",
     "../../shared/byo/mono.py",

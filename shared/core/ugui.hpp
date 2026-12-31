@@ -90,6 +90,7 @@ struct Node {
 
     struct Group { bool on = false, column = false, control[2] = {}, expand[2] = {}; float pad[4] = {}, gap = 0; int align = 0; } group;
     struct Grid { bool on = false; float pad[4] = {}, cell[2] = {}, gap[2] = {}; int align = 0, corner = 0, axis = 0, limit = 0, count = 1; } grid;
+    struct Shadow { bool on = false; Colour colour; float x = 0, y = 0; } shadow;           // its picture once more below it; y up
     struct Element { bool on = false, ignore = false; float v[6] = {}; } element;
     int fitter[2] = {}, aspect = 0;                         // fitter: 1 the least size, 2 the wanted one; aspect: see Unity
     float ratio = 1;
@@ -142,9 +143,10 @@ private:
     void ask(Node& n, int axis);
     void give(Node& n, int axis);
     void place(Node& n, const Rect& within, float alpha);
-    void draw(const Node& n, const Image& i, float alpha);
+    void draw(const Node& n, const Image& i, float alpha) { draw(n, i, n.world, (i.colour * i.tint).pack(alpha)); }
+    void draw(const Node& n, const Image& i, const Matrix& world, uint32_t colour);
     void draw(const Node& n, Text& t, float alpha);
-    void lines(const Node& n, Text& t, int font, float x, float y, float step, size_t count, const Matrix& m, uint32_t colour, float room);
+    void lines(const Node& n, Text& t, int font, float x, float y, float step, size_t count, const Matrix& m, uint32_t colour, float room, size_t first = 0);
     struct Cells { int x, y; };
     static Cells cells(const Node& n, int count);
     void wants(Text& t, int axis, float width, float& least, float& wanted);
@@ -175,6 +177,7 @@ public:
     void clear(const std::string& name) { set(name, 0); }
     void play(const std::string& step);                     // at once
     void restart();
+    void at(float part);                                    // shows this part of the current step; for a speed of 0
     void update(float dt);
     const std::string& step() const;
     float part() const;                                     // of the current step that is over; more than 1 when it repeats

@@ -144,3 +144,34 @@ def fsb_to_ogg(bank, headers):
         segments += need
     pages.append(_page(batch, min(granule, samples), 1, seq, 4))
     return b"".join(pages)
+
+
+_STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371,
+          408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132,
+          7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767]
+
+
+def adpcm_to_wav(bank, rate, channels):
+    """IMA ADPCM in an FSB5 bank: blocks of 36 bytes for each channel, which begin with a sample and the number of the step."""
+    import numpy as np
+    magic, version, count, head_size, name_size, data_size, mode = struct.unpack_from("<4s6I", bank, 0)
+    if magic != b"FSB5" or count != 1 or mode != 7:
+        raise ValueError("oczekiwano pojedynczej próbki FSB5/IMA ADPCM")
+    p = 60 if version else 64
+    samples = struct.unpack_from("<Q", bank, p)[0] >> 34
+    blocks = data_size // (36 * channels)
+    a = np.frombuffer(bank, np.uint8, blocks * 36 * channels, p + head_size + name_size).reshape(blocks, 9, channels, 4).transpose(0, 2, 1, 3)
+    value = a[:, :, 0, :2].copy().view("<i2")[..., 0].astype(np.int32)
+    index = np.minimum(a[:, :, 0, 2].astype(np.int32), 88)
+    data = a[:, :, 1:].reshape(blocks, channels, 32)
+    steps, change = np.array(_STEPS, np.int32), np.array([-1, -1, -1, -1, 2, 4, 6, 8], np.int32)
+    out = np.empty((blocks, 64, channels), "<i2")
+    for i in range(64):
+        out[:, i] = value
+        code = (data[:, :, i // 2] >> (4 * (i & 1)) & 15).astype(np.int32)
+        step = steps[index]
+        move = (step >> 3) + (step >> 2) * (code & 1) + (step >> 1) * (code >> 1 & 1) + step * (code >> 2 & 1)
+        value = np.clip(value + np.where(code & 8, -move, move), -32768, 32767)
+        index = np.clip(index + change[code & 7], 0, 88)
+    body = out.reshape(-1, channels)[:samples].tobytes()
+    return struct.pack("<4sI8sIHHIIHH4sI", b"RIFF", 36 + len(body), b"WAVEfmt ", 16, 1, channels, rate, rate * channels * 2, channels * 2, 16, b"data", len(body)) + body

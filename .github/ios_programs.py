@@ -42,6 +42,7 @@ PROGRAMS = {
     "planet-of-the-apes": ("apps/planet-of-the-apes/port", "", own("planet-of-the-apes")),
     "frantics": ("apps/frantics/port", "", own("frantics") + ["shared/net"]),
     "wordhunters": ("apps/wordhunters/port", "", own("wordhunters") + ["shared/net"]),
+    "chimparty": ("apps/chimparty/port", "", own("chimparty") + ["shared/net"]),
     "thats-you": ("apps/thats-you/port", "", own("thats-you")),
 }
 

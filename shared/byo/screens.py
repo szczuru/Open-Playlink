@@ -4,6 +4,7 @@ by a class of its own (see `Screens`). Follows Unity 2018.
 import io
 import json
 import math
+import struct
 
 import animation
 import ugui
@@ -25,6 +26,7 @@ class Screens:
     older = False                   # before Unity 2018.3
     raws = False                    # with the pictures of RawImage
     plain = False                   # objects of the scenes may be meant too
+    packed = False                  # pictures lie in atlases of the old packer
 
     def __init__(self, game, classes):
         self.game, self.classes = game, classes
@@ -164,7 +166,10 @@ class Screens:
             node["p"] = ugui.shorter(t["place"][:2])
         if t["scale"][:2] != (1, 1):
             node["k"] = ugui.shorter(t["scale"][:2])
-        _, _, z, w = t["turn"]
+        x, y, z, w = t["turn"]
+        if x * x + y * y > 0.5:                             # seen from behind: that is how pictures are mirrored
+            node["k"] = ugui.shorter([t["scale"][0] * (-1 if y * y > 0.5 else 1), t["scale"][1] * (-1 if x * x > 0.5 else 1)])
+            z = 0
         if abs(z) > 1e-5:
             node["r"] = ugui.shorter(math.degrees(2 * math.atan2(z, w)))
         kinds = {}
@@ -291,7 +296,7 @@ class Screens:
                "l": {1: 0, 2: 3, 4: 6}.get(low, 3) + {1: 0, 2: 1, 4: 2}.get(across, 1)}
         if v["m_enableVertexGradient"]:
             corners = v["m_fontColorGradient"]
-            out["c2"] = [ugui.colour([a * b for a, b in zip(colour, corners[k])]) for k in ("topLeft", "bottomLeft")]
+            out["c2"] = [ugui.colour([a * b for a, b in zip(colour if colour[3] else (*colour[:3], 1), corners[k])]) for k in ("topLeft", "bottomLeft")]
         if not v["m_RaycastTarget"]:
             out["through"] = 1
         if not on:
@@ -391,10 +396,58 @@ def scene_sprite(screens, at):
     ugui.pointer(r)
     if texture is None:
         return None
-    width, height, kind, data = texture_of(game, texture)
-    whole = decoded(width, height, kind, data)
+    kept = game.__dict__.setdefault("textures", {})         # the last ones: many sprites share an atlas
+    whole = kept.pop(texture, None) or decoded(*texture_of(game, texture))
+    kept[texture] = whole
+    if len(kept) > 6:
+        del kept[next(iter(kept))]
+    found = packed_sprite(r, whole, rect) if screens.packed else None
     x, y, w, h = rect
-    return whole.crop((round(x), whole.height - round(y + h), round(x + w), whole.height - round(y))), (ppu, border)
+    return found or whole.crop((round(x), whole.height - round(y + h), round(x + w), whole.height - round(y))), (ppu, border)
+
+
+def packed_sprite(r, whole, rect):
+    """A sprite out of an atlas of Unity's old packer, None when it has its own texture; `r` stands behind its textures. Others may lie within its rectangle: its mesh says what belongs to it."""
+    from PIL import Image, ImageChops, ImageDraw
+    for _ in range(r.unpack("i")):                          # the parts of the mesh
+        r.pos += 48
+    n = r.unpack("i")
+    corners = r.unpack("%dH" % (n // 2))
+    r.pos -= n
+    r.pos += (n + 3) // 4 * 4
+    count = r.unpack("I")
+    channels = [r.unpack("4B") for _ in range(r.unpack("i"))]
+    size = r.unpack("i")
+    data = r.data[r.pos:r.pos + size]
+    r.pos += (size + 3) // 4 * 4
+    n = r.unpack("i")
+    r.pos += 64 * n
+    x, y, w, h = r.unpack("4f")
+    dx, dy, _, _ = r.unpack("4f")
+    how, tx, ox, ty, oy = r.unpack("I4f")
+    if not how & 1:
+        return None
+    # All that belongs to the first stream lies together.
+    step = sum(c[3] * 4 for c in channels if c[0] == 0 and c[3])
+    points = [struct.unpack_from("<2f", data, step * i + channels[0][1]) for i in range(count)]
+    left, top = math.floor(x), whole.height - math.ceil(y + h)
+    cut = whole.crop((left, top, math.ceil(x + w), whole.height - math.floor(y)))
+    mask = Image.new("L", cut.size)
+    draw = ImageDraw.Draw(mask)
+    spots = [(px * tx + ox - left, whole.height - (py * ty + oy) - top) for px, py in points]
+    for i in range(0, len(corners) - 2, 3):
+        three = [spots[c] for c in corners[i:i + 3]]
+        draw.polygon(three, fill=255)
+        draw.line(three + three[:1], fill=255, width=3)
+    if cut.mode == "RGB":
+        cut = cut.convert("RGBA")
+    cut.putalpha(ImageChops.multiply(cut.getchannel("A"), mask))
+    turn = how >> 2 & 15
+    if turn:
+        cut = cut.transpose({1: Image.FLIP_LEFT_RIGHT, 2: Image.FLIP_TOP_BOTTOM, 3: Image.ROTATE_180, 4: Image.ROTATE_270}[turn])
+    full = Image.new("RGBA", (max(1, round(rect[2])), max(1, round(rect[3]))))
+    full.paste(cut, (math.floor(dx), full.height - math.floor(dy) - cut.height))
+    return full
 
 
 def texture_of(game, at):

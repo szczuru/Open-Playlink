@@ -60,6 +60,7 @@ const GAMES = {
   frantics: ['#c4541c', '<path d="M8 8l9 6h14l9-6-2 18-14 14L10 26z"/><circle cx="18" cy="23" r="2.5"/><circle cx="30" cy="23" r="2.5"/><path d="M21 33h6l-3 3z"/>'],
   'thats-you': ['#c98a12', '<rect x="9" y="6" width="30" height="36" rx="3"/><path d="M9 33h30"/><circle cx="24" cy="17" r="5"/><path d="M14 33c1-6 5-8 10-8s9 2 10 8"/>'],
   wordhunters: ['#2434a0', '<circle cx="20" cy="20" r="14"/><path d="M30 30l12 12M13 15l3.5 10 3.5-8 3.5 8L27 15"/>'],
+  chimparty: ['#1f7f9c', '<circle cx="24" cy="24" r="13"/><circle cx="8" cy="24" r="4"/><circle cx="40" cy="24" r="4"/><path d="M19 20v.1M29 20v.1M17 28c4 5 10 5 14 0"/>'],
 };
 const OTHER = ['#4a5a86', '<rect x="8" y="14" width="32" height="20" rx="8"/><path d="M16 20v8M12 24h8M31 24v.1M36 24v.1"/>'];
 const SHAPES = {

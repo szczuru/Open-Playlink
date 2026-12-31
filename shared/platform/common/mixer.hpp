@@ -1,4 +1,4 @@
-// Sounds: Ogg Vorbis files, mixed to 48 kHz stereo. Short ones are unpacked at the start, music while it plays.
+// Sounds: Ogg Vorbis and WAV files, mixed to 48 kHz stereo. Short ones are unpacked at the start, music while it plays.
 #pragma once
 #include "../../core/program.hpp"
 

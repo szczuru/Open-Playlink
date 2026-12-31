@@ -68,7 +68,7 @@ std::unique_ptr<Node> build(const Json& j) {
         n->text->under = t["under"].asInt() != 0;
         n->text->extra = t["extra"].asFloat();
         if (auto& m = t["margin"].items(); m.size() == 4) for (size_t i = 0; i < 4; ++i) n->text->margin[i] = m[i].asFloat();
-        if (auto& c = t["c2"].items(); c.size() == 2) { n->text->top = Colour::hex(c[0].asString()); n->text->bottom = Colour::hex(c[1].asString()); n->text->fades = true; n->text->colour = Colour(); }
+        if (auto& c = t["c2"].items(); c.size() == 2) { n->text->top = Colour::hex(c[0].asString()); n->text->bottom = Colour::hex(c[1].asString()); n->text->fades = true; n->text->colour = Colour{1, 1, 1, n->text->colour.a > 0 ? 1.f : 0.f}; }
         if (auto& f = t["fit"].items(); f.size() == 2) { n->text->low = f[0].asFloat(); n->text->high = f[1].asFloat(); }
     }
     if (const Json& c = j["circle"]; c.isObject()) {
@@ -103,6 +103,10 @@ std::unique_ptr<Node> build(const Json& j) {
         n->grid.align = g[4].asInt(); n->grid.corner = g[5].asInt(); n->grid.axis = g[6].asInt();
         for (size_t i = 0; i < 2; ++i) { n->grid.cell[i] = g[7 + i].asFloat(); n->grid.gap[i] = g[9 + i].asFloat(); }
         n->grid.limit = g[11].asInt(); n->grid.count = std::max(1, g[12].asInt());
+    }
+    if (const Json& w = n->script("Shadow"); w.isObject()) {
+        auto &c = w["m_EffectColor"].items(), &d = w["m_EffectDistance"].items();
+        if (c.size() == 4 && d.size() == 2) n->shadow = {true, {c[0].asFloat(), c[1].asFloat(), c[2].asFloat(), c[3].asFloat()}, d[0].asFloat(), d[1].asFloat()};
     }
     if (auto& f = j["fitter"].items(); f.size() == 2) for (int i = 0; i < 2; ++i) n->fitter[i] = f[(size_t)i].asInt();
     if (auto& a = j["aspect"].items(); a.size() == 2) { n->aspect = a[0].asInt(); n->ratio = a[1].asFloat(1); }
@@ -191,7 +195,7 @@ std::unique_ptr<Node> Node::copy() const {
     if (text) n->text = std::make_unique<Text>(*text);
     if (circle) n->circle = std::make_unique<Circle>(*circle);
     if (button) { n->button = std::make_unique<Button>(*button); n->button->target = nullptr; }
-    n->tags = tags; n->group = group; n->element = element; n->grid = grid;
+    n->tags = tags; n->group = group; n->element = element; n->grid = grid; n->shadow = shadow;
     n->id = id; n->extra = extra; n->movesId = movesId; n->moves = moves; n->shape = shape;
     for (auto& k : kids) { n->kids.push_back(k->copy()); n->kids.back()->parent = n.get(); }
     return n;
@@ -465,14 +469,13 @@ void Stage::ring(const Matrix& m, float cx, float cy, float outer, float thick, 
     painter.band(m, cx, cy, outer - thick, outer, n, colour);
 }
 
-void Stage::draw(const Node& n, const Image& i, float alpha) {
-    const uint32_t colour = (i.colour * i.tint).pack(alpha);
+void Stage::draw(const Node& n, const Image& i, const Matrix& world, uint32_t colour) {
     if (!(colour >> 24)) return;
     Rect to{0, 0, n.is[0], n.is[1]};
     if (to.w <= 0 || to.h <= 0) return;
-    if (i.own.texture) { painter.image(i.own, n.world, to, colour); return; }
+    if (i.own.texture) { painter.image(i.own, world, to, colour); return; }
     auto s = sprites.find(i.sprite);
-    if (i.sprite.empty() || s == sprites.end()) { if (i.sprite.empty()) painter.fill(n.world, to, colour); return; }
+    if (i.sprite.empty() || s == sprites.end()) { if (i.sprite.empty()) painter.fill(world, to, colour); return; }
     const Sprite& p = s->second;
     const Picture picture = painter.picture(p.file);
     if (!picture.texture) return;
@@ -485,37 +488,37 @@ void Stage::draw(const Node& n, const Image& i, float alpha) {
     const bool edges = p.border[0] + p.border[1] + p.border[2] + p.border[3] > 0;
     if (i.type == Image::Sliced && edges) {
         const float m[4] = {p.border[0] / p.w, p.border[1] / p.h, p.border[2] / p.w, p.border[3] / p.h};
-        painter.box(picture, n.world, to, m, p.w / p.unit, p.h / p.unit, colour, !i.hollow);
+        painter.box(picture, world, to, m, p.w / p.unit, p.h / p.unit, colour, !i.hollow);
     } else if (i.type == Image::Tiled) {
         const float w = p.w / p.unit, h = p.h / p.unit;             // from the lower left corner
         for (float y = to.h; y > 0.01f; y -= h)
             for (float x = 0; x < to.w - 0.01f; x += w) {
                 const float a = std::min(w, to.w - x), b = std::min(h, y);
-                painter.image(picture, n.world, {x, y - b, a, b}, colour, {0, 1 - b / h, a / w, b / h});
+                painter.image(picture, world, {x, y - b, a, b}, colour, {0, 1 - b / h, a / w, b / h});
             }
     } else if (i.type == Image::Filled && i.amount < 1) {
         const float a = std::clamp(i.amount, 0.f, 1.f);
         if (a <= 0) return;
         if (i.method == 0) {
             const float x = i.origin ? 1 - a : 0;
-            painter.image(picture, n.world, {to.x + x * to.w, to.y, a * to.w, to.h}, colour, {x, 0, a, 1});
+            painter.image(picture, world, {to.x + x * to.w, to.y, a * to.w, to.h}, colour, {x, 0, a, 1});
         } else if (i.method == 1) {
             const float y = i.origin ? 0 : 1 - a;                   // 0: from the bottom
-            painter.image(picture, n.world, {to.x, to.y + y * to.h, to.w, a * to.h}, colour, {0, y, 1, a});
-        } else painter.pie(picture, n.world, to, i.method, i.origin, a, i.clockwise, colour);
-    } else if (Matrix back; slant_ && n.world.invert(back)) {
+            painter.image(picture, world, {to.x, to.y + y * to.h, to.w, a * to.h}, colour, {0, y, 1, a});
+        } else painter.pie(picture, world, to, i.method, i.origin, a, i.clockwise, colour);
+    } else if (Matrix back; slant_ && world.invert(back)) {
         // A mask that is turned cannot be left to the chip. What lies in it is turned the same way, so a part of the picture is enough.
         const Matrix m = back * slant_->world;
         const Vec a = m(0, 0), b = m(slant_->is[0], slant_->is[1]);
         const float x0 = std::max(to.x, std::min(a.x, b.x)), y0 = std::max(to.y, std::min(a.y, b.y)), x1 = std::min(to.right(), std::max(a.x, b.x)), y1 = std::min(to.bottom(), std::max(a.y, b.y));
-        if (x1 > x0 && y1 > y0) painter.image(picture, n.world, {x0, y0, x1 - x0, y1 - y0}, colour, {(x0 - to.x) / to.w, (y0 - to.y) / to.h, (x1 - x0) / to.w, (y1 - y0) / to.h});
-    } else painter.image(picture, n.world, to, colour);
+        if (x1 > x0 && y1 > y0) painter.image(picture, world, {x0, y0, x1 - x0, y1 - y0}, colour, {(x0 - to.x) / to.w, (y0 - to.y) / to.h, (x1 - x0) / to.w, (y1 - y0) / to.h});
+    } else painter.image(picture, world, to, colour);
 }
 
-void Stage::lines(const Node& n, Text& t, int font, float left, float y, float step, size_t count, const Matrix& m, uint32_t colour, float room) {
+void Stage::lines(const Node& n, Text& t, int font, float left, float y, float step, size_t count, const Matrix& m, uint32_t colour, float room, size_t first) {
     (void)n;
     painter.accented = false;
-    for (size_t i = 0; i < count; ++i, y += step) {
+    for (size_t i = first; i < count; ++i, y += step) {
         float width = t.lines[i].width;
         for (size_t c = t.lines[i].text.size(); c && t.lines[i].text[c - 1] == ' '; --c) width -= painter.measure(font, t.used, " ").x;
         const float x = left + (room - width) * (float)(t.align % 3) * 0.5f;
@@ -547,13 +550,13 @@ void Stage::draw(const Node& n, Text& t, float alpha) {
             return;
         }
         static constexpr int kBands = 8;                            // the chip knows one colour at a time
-        const float top = y - painter.ascent(kind, t.used);
-        for (int i = 0; i < kBands; ++i) {
-            const Vec a = n.world(0, top + high * (float)i / kBands), b = n.world(0, top + high * (float)(i + 1) / kBands);
+        for (size_t l = 0; l < count; ++l) for (int i = 0; i < kBands; ++i) {       // every letter has the whole of it
+            const float own = y + step * (float)l, top = own - painter.ascent(kind, t.used);
+            const Vec a = n.world(0, top + line * (float)i / kBands), b = n.world(0, top + line * (float)(i + 1) / kBands);
             const Rect c = painter.clipped();
             const float from = i ? a.y : c.y, to = i + 1 < kBands ? b.y : c.bottom();
             painter.clip({c.x, from, c.w, std::max(0.f, to - from)});
-            lines(n, t, kind, t.margin[0], y, step, count, n.world, (full * mix(t.top, t.bottom, ((float)i + 0.5f) / kBands)).pack(alpha), w);
+            lines(n, t, kind, t.margin[0], own, step, l + 1, n.world, (full * mix(t.top, t.bottom, ((float)i + 0.5f) / kBands)).pack(alpha), w, l);
             painter.unclip();
         }
         return;
@@ -584,7 +587,14 @@ void Stage::draw(Node& n, float alpha) {
         painter.clip(n.seen);
         if (std::fabs(n.world.b) + std::fabs(n.world.c) > 0.01f * std::sqrt(std::fabs(n.world.a * n.world.d - n.world.b * n.world.c))) slant_ = &n;
     }
-    if (n.image && n.image->on && n.shape != 1) draw(n, *n.image, all);
+    if (n.image && n.image->on && n.shape != 1) {
+        if (n.shadow.on) {
+            Colour c = n.shadow.colour;
+            c.a *= n.image->colour.a * n.image->tint.a;
+            draw(n, *n.image, n.world * Matrix::move(n.shadow.x, -n.shadow.y), c.pack(all));
+        }
+        draw(n, *n.image, all);
+    }
     if (n.circle && n.circle->on) {
         const float r = n.is[0] / 2;                                // the script takes the width for both
         ring(n.world, r, n.is[1] / 2, r, n.circle->full ? r : std::min(n.circle->thick, r), (n.circle->colour * n.circle->tint).pack(all));

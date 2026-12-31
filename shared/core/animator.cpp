@@ -109,6 +109,12 @@ void Animator::restart() {
     next_ = {};
 }
 
+void Animator::at(float part) {
+    now_.time = part * length(now_.step);
+    next_ = {};
+    apply();
+}
+
 void Animator::play(const std::string& name) {
     for (size_t i = 0; i < moves_->steps.size(); ++i) if (moves_->steps[i].name == name) { now_ = {(int)i, 0}; next_ = {}; }
 }

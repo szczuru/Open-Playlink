@@ -1,0 +1,52 @@
+{
+  "id": "chimparty",
+  "name": "Chimparty",
+  "localName": "Szymparty",
+  "version": "1.0",
+  "package": "com.napnokgames.chimparty",
+  "apkVersion": "1.2",
+  "tool": "byo-apk",
+  "shared": [
+    "byo-apk/chimparty_schema.json",
+    "../../shared/byo/package.py",
+    "../../shared/byo/ugui.py",
+    "../../shared/byo/screens.py",
+    "../../shared/byo/letters.py",
+    "../../shared/byo/animation.py",
+    "../../shared/byo/bundle.py",
+    "../../shared/byo/mono.py",
+    "../../shared/fonts/LiberationSans-Bold.ttf",
+    "../knowledge-is-power/byo-apk/apkverify.py",
+    "../knowledge-is-power/byo-apk/audio.py",
+    "../knowledge-is-power/byo-apk/deck.py",
+    "../knowledge-is-power/byo-apk/ipa.py",
+    "../knowledge-is-power/byo-apk/nro.py",
+    "../knowledge-is-power/byo-apk/textures.py",
+    "../knowledge-is-power/byo-apk/unity.py",
+    "../knowledge-is-power/byo-apk/vpk.py"
+  ],
+  "module": "chimparty_assets",
+  "steps": 60,
+  "targets": {
+    "switch": {
+      "runtime": "port/platform/switch/chimparty.nro",
+      "output": "zip",
+      "status": "untested"
+    },
+    "vita": {
+      "runtime": "port/platform/vita/chimparty.vpk",
+      "output": "vpk",
+      "status": "untested"
+    },
+    "ios": {
+      "runtime": "port/platform/ios/chimparty.ipa",
+      "output": "ipa",
+      "status": "untested"
+    },
+    "deck": {
+      "runtime": "port/platform/deck/chimparty",
+      "output": "zip",
+      "status": "untested"
+    }
+  }
+}

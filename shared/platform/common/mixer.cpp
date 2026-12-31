@@ -1,5 +1,7 @@
 #include "mixer.hpp"
 
+#include <cstring>
+
 #include <algorithm>
 #include <cstdlib>
 
@@ -29,10 +31,19 @@ Mixer::~Mixer() { stopAll(); }
 void Mixer::read(Clip& c) {
     if (c.ready) return;
     c.ready = true;
-    if (!readFile(c.path, c.file) || c.file.size() > kLong) return;
-    int channels = 0, rate = 0;
+    if (!readFile(c.path, c.file)) return;
+    int channels = 0, rate = 0, n = 0;
     short* pcm = nullptr;
-    const int n = stb_vorbis_decode_memory(c.file.data(), (int)c.file.size(), &channels, &rate, &pcm);
+    if (c.file.size() > 44 && !std::memcmp(c.file.data(), "RIFF", 4)) {         // 16 bits, as the tools write them: 44 bytes and the samples
+        channels = c.file[22];
+        rate = c.file[24] | c.file[25] << 8 | c.file[26] << 16;
+        const size_t size = c.file.size() - 44;
+        pcm = (short*)malloc(size);
+        if (pcm && channels) { std::memcpy(pcm, &c.file[44], size); n = (int)(size / 2 / (size_t)channels); }
+    } else {
+        if (c.file.size() > kLong) return;
+        n = stb_vorbis_decode_memory(c.file.data(), (int)c.file.size(), &channels, &rate, &pcm);
+    }
     if (n > 0 && channels > 0 && rate > 0) {
         c.pcm.resize((size_t)((long long)n * kRate / rate) * 2);
         for (size_t f = 0; f < c.pcm.size() / 2; ++f) {

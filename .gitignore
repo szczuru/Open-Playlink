@@ -22,6 +22,7 @@ build/
 /apps/frantics/port/platform/deck/frantics
 /apps/thats-you/port/platform/deck/thats-you
 /apps/wordhunters/port/platform/deck/wordhunters
+/apps/chimparty/port/platform/deck/chimparty
 build-*/
 *.map
 /_site/
