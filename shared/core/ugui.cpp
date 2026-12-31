@@ -134,6 +134,10 @@ Node* Node::find(const std::string& what) {
 Node& Node::get(const std::string& what) {
     static Node none;
     if (Node* n = find(what)) return *n;
+    // What was hung on the empty node may still be in use (a program without its files builds its screens too): it is
+    // put aside, not freed.
+    static std::vector<std::unique_ptr<Node>> aside;
+    for (auto& k : none.kids) aside.push_back(std::move(k));
     none.kids.clear();
     none.text.reset(); none.image.reset(); none.circle.reset(); none.button.reset();
     return none;
