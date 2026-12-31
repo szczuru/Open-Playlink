@@ -32,14 +32,22 @@ static constexpr uint32_t kPs4 = 0xC0A80110, kMe = 0xC0A80122;
 
 static struct Net {
     int loss = 0, consoles = 1, version = kVersion;
-    std::deque<Bytes> toServer, toClient;
+    int port = 0;                                           // of the phone's socket: a new one each time it is opened
+    std::deque<std::pair<int, Bytes>> toServer;             // with the port it came from
+    std::deque<Bytes> toClient;
     std::deque<std::pair<uint32_t, Bytes>> found;
 } net;
 
 struct Socket : kip::IUdp {
     bool server, finds = false;
+    int peer = 0;                                           // the console talks with one port until it gives it up
     explicit Socket(bool s) : server(s) {}
-    bool open(int port) override { finds = port == kFindFrom; return true; }
+    bool open(int port) override {
+        finds = port == kFindFrom;
+        if (server) peer = 0;
+        else if (!finds) { ++net.port; net.toClient.clear(); }
+        return true;
+    }
     void close() override {}
     bool sendTo(uint32_t ip, int port, const uint8_t* d, int n) override {
         if (!server && port == kFindPort) {
@@ -54,18 +62,20 @@ struct Socket : kip::IUdp {
         }
         if (!server) CHECK(ip == kPs4 && port == kPort);
         if (rand() % 100 < net.loss) return true;
-        (server ? net.toClient : net.toServer).emplace_back(d, d + n);
+        if (!server) net.toServer.push_back({net.port, Bytes(d, d + n)});
+        else if (peer == net.port) net.toClient.emplace_back(d, d + n);
         return true;
     }
     int receive(uint8_t* b, int room, uint32_t& ip) override {
         Bytes s;
         if (finds) { if (net.found.empty()) return 0; ip = net.found.front().first; s = net.found.front().second; net.found.pop_front(); }
-        else {
-            auto& q = server ? net.toServer : net.toClient;
-            if (q.empty()) return 0;
-            s = q.front();
-            q.pop_front();
-            ip = server ? kMe : kPs4;
+        else if (server) {
+            while (!net.toServer.empty() && peer && net.toServer.front().first != peer) net.toServer.pop_front();
+            if (net.toServer.empty()) return 0;
+            peer = net.toServer.front().first; s = net.toServer.front().second; net.toServer.pop_front(); ip = kMe;
+        } else {
+            if (net.toClient.empty()) return 0;
+            s = net.toClient.front(); net.toClient.pop_front(); ip = kPs4;
         }
         const int n = std::min(room, (int)s.size());
         std::memcpy(b, s.data(), (size_t)n);
@@ -92,6 +102,14 @@ struct Console {
     void state(const std::string& s) { text("{\"_msgtype_\":\"state\",\"state\":\"" + s + "\"}"); }
     void tell(const std::string& listener, const std::string& fields) { text("{\"_msgtype_\":\"listener\",\"listener\":\"" + listener + "\"," + fields + "}"); }
     void tick(double t) {
+        // The real console holds many connections: a new one is not kept waiting by one whose goodbye was lost.
+        for (auto& p : net.toServer) if (socket.peer && p.first > socket.peer && p.second.size() > 2 && !p.second[0] && !p.second[1] && p.second[2] == 1) {
+            if (there) ++gone;
+            there = false;
+            unet.listen(kNetwork);
+            while (net.toServer.front().first != net.port) net.toServer.pop_front();
+            break;
+        }
         unet.tick(t);
         if (there && t > pinged) { pinged = t + 0.5; put(Link::Ping, {}, 1); }
         Unet::Event e;
@@ -148,8 +166,16 @@ static void protocol(int loss) {
             while (link.next(e)) { opened += e.type == Link::Event::Opened; closed += e.type == Link::Event::Closed; if (e.type == Link::Event::Message) got.push_back(e.json); }
         }
     };
-    link.connect(kPs4);
-    run(3);
+    // A lost question is asked again only after 2 s, as in Unity: with packets lost it can take a few tries.
+    auto join = [&] {
+        for (int i = 0; i < 8 && link.stage() != Link::Joined; ++i) {
+            link.connect(kPs4);
+            for (int k = 0; k < 60 && link.stage() != Link::Joined && link.stage() != Link::Off; ++k) run(0.1);
+        }
+        run(0.5);
+        closed = 0;
+    };
+    join();
     CHECK(opened == 1 && link.stage() == Link::Joined && ps4.uid == "phone-1");
     ps4.state("ReadyUpState_Device");
     ps4.tell("ReadyUpState_Device", "\"playerCount\":2,\"oktogo\":true");
@@ -166,8 +192,7 @@ static void protocol(int loss) {
     link.leave();
     run(3);
     CHECK(link.stage() == Link::Off && ps4.dead == 1);
-    link.connect(kPs4);
-    run(3);
+    join();
     CHECK(link.stage() == Link::Joined);
     ps4.put(Link::Dead, {});
     run(1);
