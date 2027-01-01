@@ -6,7 +6,7 @@
 #include <cctype>
 #include <cstdio>
 
-namespace playlink { const About kAbout{"chimparty", "Chimparty", true, false, true}; }
+namespace playlink { const About kAbout{"chimparty", "Chimparty", true, false, true, true}; }
 
 namespace chimparty {
 
@@ -161,6 +161,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; kit_->letGo(); client_->lobby().wake(); link_.slept(); }
     bool playing() const override { return link_.stage() != Link::Off; }
+    bool asksAddress() const override { return client_->lobby().typing(); }
     bool quitting() const override { return quit_; }
     void leave() override { link_.disconnect(); }
 
@@ -279,6 +280,12 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
     if (!readFile(s.data + "sounds.json", b)) return all;
     const kip::Json list = kip::Json::parse((const char*)b.data(), b.size());
     for (auto& i : list.members()) for (auto& f : i.second["files"].items()) all.push_back({f.asString(), s.data + "snd/" + f.asString() + ".wav"});
+    return all;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all = jsonKeys(s.data + "fonts.json");
+    all.erase(std::remove_if(all.begin(), all.end(), [](const std::string& l) { return l.compare(0, 2, "ar") == 0; }), all.end());      // see choose()
     return all;
 }
 

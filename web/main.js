@@ -3,12 +3,12 @@ const TEXT = {
     other: 'English', title: 'Przenieś kontroler PlayLink na swój sprzęt',
     lead: 'Zagraj na PS4 ze Switchem, Vitą, iPhone’em albo Steam Deckiem zamiast telefonu z Androidem. Wskaż oryginalny plik APK gry, a strona złoży z niego gotową paczkę.',
     private: 'Pliki zostają na Twoim komputerze. Wszystko dzieje się w tej karcie przeglądarki.', again: 'Przygotuj jeszcze raz',
-    trial: 'Wersja testowa z gałęzi dev. Porty mogą tu nie działać.', below: 'Sposób instalacji znajdziesz na tej stronie.', released: 'Przejdź do wersji wydanej', needApk: 'Brakuje jeszcze pliku APK.', needExtra: 'Brakuje jeszcze pliku OBB.', files: 'Twoje pliki',
+    trial: 'Wersja testowa z gałęzi dev. Porty mogą tu nie działać.', below: 'Sposób instalacji znajdziesz na tej stronie.', released: 'Przejdź do wersji wydanej', orXapk: ' Może być też plik XAPK, który ma w sobie APK i OBB.', needApk: 'Brakuje jeszcze pliku APK.', needExtra: 'Brakuje jeszcze pliku OBB.', files: 'Twoje pliki',
     app: 'Wybierz grę', target: 'Na czym chcesz grać?', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'niesprawdzone',
     drop: 'Wybierz plik APK albo upuść go tutaj', extraFile: 'Twój plik OBB', dropExtra: 'Wybierz plik OBB albo upuść go tutaj', expectedExtra: (name) => `Dane gry z tej samej instalacji: ${name}`, expected: (a) => `Oryginalny, niezmieniony APK „${a.localName}”, wersja ${a.apkVersion}`,
     legal: 'Projekt nieoficjalny, niezwiązany z Sony Interactive Entertainment. Strona nie zawiera grafik, dźwięków ani tekstów z gier. Użyj pliku, do którego masz prawo, i nie udostępniaj gotowej paczki.',
     version: 'Wersja', loading: 'Pobieram narzędzie…', loadingNote: 'Za pierwszym razem to kilkanaście MB.',
-    checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => `Plik ${a} z ${b}`,
+    checking: 'Sprawdzam podpis i wersję APK…', working: 'Przygotowuję grafiki, dźwięki i teksty…', of: (a, b) => (a <= b ? `Plik ${a} z ${b}` : `Plik ${a}`),
     done: 'Paczka gotowa', failed: 'Nie udało się przygotować paczki', save: (type, mb) => `Pobierz ${type} (${mb} MB)`,
     how: (device) => `Jak zainstalować na ${device}`,
     needs: {
@@ -18,7 +18,7 @@ const TEXT = {
       deck: 'Nie potrzebujesz niczego dodatkowego, wystarczy sam Steam Deck.',
     },
     install: {
-      switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Pliki trafią do <code>/switch/</code>.', 'Otwórz Homebrew Menu, najlepiej przytrzymując R przy uruchamianiu dowolnej gry. Z albumu też działa, ale jest wtedy mniej pamięci.', 'Uruchom „$NAME”.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Gra trafi do własnego folderu <code>/switch/$FOLDER/</code>. Jeśli masz starszą wersję, usuń plik <code>/switch/$FOLDER.nro</code>; ustawienia w folderze gry zostaną.', 'Otwórz Homebrew Menu, najlepiej przytrzymując R przy uruchamianiu dowolnej gry. Z albumu też działa, ale jest wtedy mniej pamięci.', 'Uruchom „$NAME”.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       vita: ['W VitaShell naciśnij SELECT i skopiuj plik VPK na konsolę przez USB albo FTP.', 'Wybierz ten plik w VitaShell i potwierdź instalację. Potem można go usunąć.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       ios: ['Zainstaluj plik IPA programem Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID.', 'W Ustawieniach → Ogólne → VPN i zarządzanie urządzeniem zaufaj swojemu Apple ID. Od iOS 16 włącz też Tryb dewelopera: Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie znajdzie PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.', 'Z darmowym Apple ID odnawiaj aplikację co 7 dni tym samym programem.'],
       deck: ['Przejdź do trybu pulpitu i rozpakuj ZIP, np. do katalogu domowego.', 'Kliknij program w rozpakowanym folderze prawym przyciskiem i wybierz „Add to Steam” („Dodaj do Steam”). Gdyby się nie uruchamiał, zaznacz w jego właściwościach, że jest wykonywalny.', 'Wróć do trybu gry i uruchom go z biblioteki, z działu „Spoza Steam”.', 'Połącz Steam Decka i PS4 z tą samą siecią i uruchom grę na PS4.'],
@@ -28,12 +28,12 @@ const TEXT = {
     other: 'Polski', title: 'Take the PlayLink controller to your own device',
     lead: 'Play on the PS4 with a Switch, a Vita, an iPhone or a Steam Deck instead of an Android phone. Choose the original APK file of the game and this page turns it into a finished package.',
     private: 'The files stay on your computer. Everything happens in this browser tab.', again: 'Build it again',
-    trial: 'Trial version from the dev branch. Ports may not work here.', below: 'You will find how to install it on this page.', released: 'Go to the released version', needApk: 'The APK file is still missing.', needExtra: 'The OBB file is still missing.', files: 'Your files',
+    trial: 'Trial version from the dev branch. Ports may not work here.', below: 'You will find how to install it on this page.', released: 'Go to the released version', orXapk: ' An XAPK file, which holds both the APK and the OBB, will do as well.', needApk: 'The APK file is still missing.', needExtra: 'The OBB file is still missing.', files: 'Your files',
     app: 'Choose a game', target: 'What do you want to play on?', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'untested',
     drop: 'Choose an APK file or drop it here', extraFile: 'Your OBB file', dropExtra: 'Choose an OBB file or drop it here', expectedExtra: (name) => `Game data from the same installation: ${name}`, expected: (a) => `The original, unmodified “${a.name}” APK, version ${a.apkVersion}`,
     legal: 'Unofficial project, not affiliated with Sony Interactive Entertainment. This page contains no artwork, sound or text from the games. Use a file you have the right to use, and do not share the finished package.',
     version: 'Version', loading: 'Downloading the tool…', loadingNote: 'The first time this is a dozen or so MB.',
-    checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => `File ${a} of ${b}`,
+    checking: 'Checking the signature and version of the APK…', working: 'Preparing pictures, sounds and texts…', of: (a, b) => (a <= b ? `File ${a} of ${b}` : `File ${a}`),
     done: 'The package is ready', failed: 'The package could not be built', save: (type, mb) => `Download ${type} (${mb} MB)`,
     how: (device) => `How to install it on ${device}`,
     needs: {
@@ -43,7 +43,7 @@ const TEXT = {
       deck: 'You need nothing but the Steam Deck itself.',
     },
     install: {
-      switch: ['Unpack the ZIP to the root of the SD card. The files go to <code>/switch/</code>.', 'Open the Homebrew Menu, ideally by holding R while you start any game. The album works too, but leaves less memory.', 'Start “$NAME”.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
+      switch: ['Unpack the ZIP to the root of the SD card. The game gets its own folder, <code>/switch/$FOLDER/</code>. If you have an older version, delete the file <code>/switch/$FOLDER.nro</code>; your settings in the folder of the game stay.', 'Open the Homebrew Menu, ideally by holding R while you start any game. The album works too, but leaves less memory.', 'Start “$NAME”.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       vita: ['Press SELECT in VitaShell and copy the VPK file to the console over USB or FTP.', 'Choose the file in VitaShell and confirm the installation. After that you can delete it.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       ios: ['Install the IPA file with Sideloadly, AltStore or SideStore. It signs the file with your Apple ID.', 'Trust your Apple ID in Settings → General → VPN & Device Management. From iOS 16 on, also turn on Developer Mode in Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot find the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.', 'With a free Apple ID, refresh the app every 7 days with the same tool.'],
       deck: ['Switch to Desktop Mode and unpack the ZIP, for example to your home folder.', 'Right-click the program in the new folder and choose “Add to Steam”. If it does not start, mark it as executable in its properties.', 'Return to Gaming Mode and start it from the library, under “Non-Steam”.', 'Connect the Steam Deck and the PS4 to the same network and start the game on the PS4.'],
@@ -82,6 +82,7 @@ let state = null;       // what the status area shows: {kind, ...}
 
 const size = (f) => `${f.name} (${Math.round(f.size / 1e6)} MB)`;
 const app = () => site.apps.find((a) => a.id === new FormData($('form')).get('app')) ?? site.apps[0];
+const needsExtra = (a) => Boolean(a.extra) && !/\.xapk$/i.test(file?.name ?? '');      // an XAPK has it inside
 const target = () => new FormData($('form')).get('target');
 
 // Text goes in as text; only the drawings above are markup.
@@ -129,15 +130,16 @@ function draw() {
     $('art').innerHTML = picture(look(chosen.id)[1], '48 48');
     $('ticket-app').textContent = language === 'pl' ? chosen.localName : chosen.name;
     $('ticket-target').textContent = `${DEVICES[current] ?? current}, ${chosen.targets[current].output.toUpperCase()}`;
-    $('expected').textContent = t.expected(chosen);
+    $('expected').textContent = `${t.expected(chosen)}.${chosen.extra ? t.orXapk : ''}`;
     $('files').textContent = chosen.extra ? t.files : t.file;
-    $('extra-field').hidden = !chosen.extra;           // some games keep their data in a second file
+    $('extra-field').hidden = !needsExtra(chosen);           // some games keep their data in a second file
     if (chosen.extra) $('expected-extra').textContent = t.expectedExtra(chosen.extra.name);
     $('install').hidden = false;                       // from the start, so that nobody makes a package without use for it
     $('how').textContent = t.how(DEVICES[current] ?? current);
     $('needs').textContent = t.needs[current] ?? '';
-    $('steps').innerHTML = (t.install[current] ?? []).map((s) => `<li><span>${s.replace('$NAME', chosen.name)}</span></li>`).join('');
-    missing = !file ? t.needApk : chosen.extra && !extra ? t.needExtra : '';
+    const folder = chosen.program ?? chosen.id;
+    $('steps').innerHTML = (t.install[current] ?? []).map((s) => `<li><span>${s.replaceAll('$NAME', chosen.name).replaceAll('$FOLDER', folder)}</span></li>`).join('');
+    missing = !file ? t.needApk : needsExtra(chosen) && !extra ? t.needExtra : '';
   }
   $('missing').textContent = missing;
   $('go').disabled = !site || Boolean(missing) || Boolean(worker);
@@ -178,6 +180,10 @@ for (const id of ['apk', 'extra']) $(id).addEventListener('change', (e) => choos
 $('form').addEventListener('change', (e) => {
   if (e.target.type !== 'radio') return;
   if (!worker) state = null;           // what was made before belongs to another choice
+  if (e.target.name === 'app') {       // and so do the files; the device stays
+    file = extra = undefined;
+    for (const id of ['apk', 'extra']) $(id).value = '';
+  }
   draw();
 });
 for (const type of ['dragover', 'dragleave', 'drop']) {
@@ -189,7 +195,7 @@ for (const type of ['dragover', 'dragleave', 'drop']) {
 }
 $('form').addEventListener('submit', (e) => {
   e.preventDefault();
-  if (worker || !file || (app().extra && !extra)) return;
+  if (worker || !file || (needsExtra(app()) && !extra)) return;
   const chosen = app(), device = target(), { output } = chosen.targets[device];
   if (link) URL.revokeObjectURL(link);
   link = null;

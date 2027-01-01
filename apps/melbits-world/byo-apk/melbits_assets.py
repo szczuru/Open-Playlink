@@ -6,6 +6,7 @@
   python melbits_assets.py build   app.apk --target switch|vita|ios|deck --program BUILT --out FILE
 """
 import io
+import json
 import os
 import struct
 import sys
@@ -416,6 +417,10 @@ def convert(z, target):
         said = {k: v[i] for k, v in all_texts.items() if len(v) > i and v[i].strip()}
         if len(said) > 50:
             yield "text/%s.json" % lang.lower(), screens.compact({k: said.get(k) or v[0] for k, v in all_texts.items() if v and v[0]}), "Teksty"
+    # The game has no Polish: a translation that is part of this project.
+    with open(os.path.join(HERE, "polish.json"), encoding="utf-8") as f:
+        polish = json.load(f)
+    yield "text/pl.json", screens.compact({k: polish.get(k) or v[0] for k, v in all_texts.items() if v and v[0]}), "Teksty"
 
     for file in (FIRST, "sharedassets1.assets"):
         for number in game.file(file).of_class(FONT):

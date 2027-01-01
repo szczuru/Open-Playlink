@@ -391,9 +391,10 @@ static void screens(const std::string& data, const std::string& out, int w, int 
     p.ps4.on = true; p.run(8);
     CHECK(p.app->playing());
     if (!phone) {
-        p.press(Button::View); p.ps4.interact = true; p.drawn = p.frames = 0; p.work = 0; p.run(1); p.shot("30-turned");
+        std::swap(p.system.width, p.system.height);             // held upright
+        p.app->resized(p.system);
+        p.ps4.interact = true; p.drawn = p.frames = 0; p.work = 0; p.run(1); p.shot("30-turned");
         printf("turned: %.1f ms a picture, %d of %d drawn\n", p.work * 1000 / p.frames, p.drawn, p.frames);
-        p.press(Button::View); p.run(1); p.shot("31-turned2");
     }
     printf("%s: %zu MB of pictures, %d sounds\n", prefix.c_str(), p.gpu.bytes >> 20, (int)p.sound.played.size());
 }

@@ -87,7 +87,7 @@ void Lobby::join(const std::string& to, bool aloud) {
 }
 
 void Lobby::type() {
-    if (panel_ == None || panel_ == First || panel_ == Second || panel_ == Connecting) return;
+    if (!typing()) return;
     if (panel_ != Custom) go(Custom);
     kit.device.ask({kit.say("CLIENT_LOBBY_ENTER_IP"), w_.settings.address, 15, true}, [this](const std::string& s) {
         w_.settings.address = s;

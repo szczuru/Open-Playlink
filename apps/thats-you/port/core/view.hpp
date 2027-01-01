@@ -76,8 +76,9 @@ public:
     bool throwable() const;
     bool shooting() const { return photos_.ready() && live_; }
     bool top() const { return screen_ == Initial && free() && !searching_; }
+    bool asksAddress() const { return !client_.connected() && !overs_[Binary].open && (screen_ == Initial || screen_ == ManualIp || screen_ == Help || screen_ == ChoosePs4); }
     bool searching() const { return searching_; }
-    bool pad = false, upright = false;                      // buttons were used last, not fingers; the picture is turned by a quarter
+    bool pad = false;                                       // buttons were used last, not fingers
     float right = 0;                                        // where the picture ends, in pixels
 
 private:

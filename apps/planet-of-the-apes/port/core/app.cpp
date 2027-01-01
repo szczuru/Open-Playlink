@@ -200,4 +200,8 @@ namespace playlink {
 std::unique_ptr<Program> createProgram(const Machine& m) { return std::make_unique<apes::App>(m); }
 std::vector<std::pair<std::string, std::string>> soundFiles(const System&) { return {}; }
 
+std::vector<std::string> languages(const System& s) {
+    return jsonKeys(s.data + "texts.json");
+}
+
 } // namespace playlink

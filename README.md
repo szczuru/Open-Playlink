@@ -12,17 +12,30 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 | Aplikacja | Switch | PS Vita | iOS | Steam Deck |
 |---|---|---|---|---|
-| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | działa, w testach | działa, w testach | pierwsza wersja | pierwsza wersja |
-| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Frantics](apps/frantics) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [That's You! / To Jesteś Ty!](apps/thats-you) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Wordhunters / Łowcy słów](apps/wordhunters) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Chimparty / Szymparty](apps/chimparty) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Melbits World](apps/melbits-world) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
-| [Erica](apps/erica) | pierwsza wersja | pierwsza wersja | pierwsza wersja | pierwsza wersja |
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | ✅ działa | ✅ działa | 🧪 | 🧪 |
+| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Frantics](apps/frantics) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [That's You! / To Jesteś Ty!](apps/thats-you) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Wordhunters / Łowcy słów](apps/wordhunters) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Chimparty / Szymparty](apps/chimparty) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Melbits World](apps/melbits-world) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [Erica](apps/erica) | 🧪 | 🧪 | 🧪 | 🧪 |
+
+✅ sprawdzone na prawdziwym sprzęcie z PS4. 🧪 gotowe do wypróbowania: przechodzi testy z udawaną PS4, ale nikt jeszcze nie potwierdził całej gry na tym urządzeniu.
+
+## Język, obrót obrazu i adres PS4
+
+Przy pierwszym uruchomieniu port pyta o język. Później zmienisz go w menu Open PlayLink: **przytrzymaj +** (Switch), **START** (Vita) albo **MENU** (Steam Deck) lub dotknij małego znaku z kodem języka, który widać poza rozgrywką. Krótkie naciśnięcie przycisku nadal należy do gry. W tym samym menu są:
+
+- **Obraz**: poziomo albo pionowo, z lewym lub prawym bokiem konsoli na górze. Frantics, Szymparty i To Jesteś Ty! od razu startują pionowo, a Melbits World, Ukryty Plan i Erica poziomo. Na telefonie tej pozycji nie ma.
+- **Adres IP PS4**: przed połączeniem, gdy gra nie widzi konsoli.
+
+Teksty, które w trakcie gry przysyła PS4, są w języku ustawionym na PS4.
+
+„Wiedza to Potęga” i „Dekady” mają wybór języka i adres na własnym ekranie startowym i nie używają tego menu.
 
 ## Bez plików z gier
 
@@ -49,12 +62,12 @@ Aplikacja może korzystać z kodu innej: „Dekady” to drugie wydanie portu �
 
 ## Gałęzie
 
-- `main`: wydane porty, na wszystkie platformy. Z niej powstaje [strona](https://szczuru.github.io/Open-Playlink/).
-- `dev`: to samo i porty, które czekają na wydanie. Ma własną [stronę testową](https://szczuru.github.io/Open-Playlink/dev/).
+- `main`: wszystkie porty, na wszystkie platformy. To, co już sprawdzono na sprzęcie, zaznacza tabela na górze. Z niej powstaje [strona](https://szczuru.github.io/Open-Playlink/).
+- `dev`: zmiany, które dopiero trafią do `main`. Ma własną [stronę testową](https://szczuru.github.io/Open-Playlink/dev/).
 
 Publikacja jednej z nich przepisuje drugą bez zmian z działającej strony.
 
-Program na iOS wymaga Maca, a GitHubowi często ich brakuje. Dlatego jest budowany tylko po zmianie swojego kodu, a programy wydanych portów (bez plików z gier) czekają w wydaniu `ios-programs`. Gdy nowego nie uda się zbudować, strona używa ostatniego wydanego. Nową aplikację dopisz do `.github/ios_programs.py`.
+Program na iOS wymaga Maca, a GitHubowi często ich brakuje. Dlatego jest budowany tylko po zmianie swojego kodu, a programy z `main` (bez plików z gier) czekają w wydaniu `ios-programs`. Gdy nowego nie uda się zbudować, strona używa ostatniego wydanego. Nową aplikację dopisz do `.github/ios_programs.py`.
 
 Program na Steam Decka to zwykły program na Linuksa (SDL2, OpenGL 2.1). Wspólna część leży w `shared/platform/deck`. Bez Decka można go obejrzeć na każdym Linuksie, a `--picture PLIK SEKUNDY` zapisuje obraz ekranu.
 

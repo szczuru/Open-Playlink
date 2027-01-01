@@ -8,6 +8,7 @@
   "tool": "byo-apk",
   "shared": [
     "byo-apk/melbits_schema.json",
+    "byo-apk/polish.json",
     "byo-apk/figures.py",
     "../../shared/byo/package.py",
     "../../shared/byo/ugui.py",

@@ -6,7 +6,7 @@
 #include <cctype>
 #include <cstdio>
 
-namespace playlink { const About kAbout{"frantics", "Frantics", true, true, true}; }
+namespace playlink { const About kAbout{"frantics", "Frantics", true, true, true, true}; }
 
 namespace frantics {
 
@@ -190,6 +190,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; kit_->letGo(); lobby_->wake(); link_.slept(); }
     bool playing() const override { return link_.stage() != Link::Off; }
+    bool asksAddress() const override { return lobby_->typing(); }
     bool quitting() const override { return quit_; }
     void leave() override { link_.disconnect(); }
 
@@ -348,6 +349,12 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
         const std::string there = star == std::string::npos ? name : name.substr(0, star) + language + name.substr(star + 1);
         all.push_back({there, s.data + "snd/" + there + ".ogg"});
     }
+    return all;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all = jsonKeys(s.data + "fonts.json");
+    all.erase(std::remove_if(all.begin(), all.end(), [](const std::string& l) { return l.compare(0, 2, "ar") == 0; }), all.end());      // see choose()
     return all;
 }
 

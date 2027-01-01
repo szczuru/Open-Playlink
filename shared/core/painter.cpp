@@ -46,6 +46,25 @@ bool readFile(const std::string& path, std::vector<uint8_t>& out) {
     return ok;
 }
 
+std::vector<std::string> jsonKeys(const std::string& path) {
+    std::vector<std::string> keys;
+    std::vector<uint8_t> b;
+    if (!readFile(path, b)) return keys;
+    int deep = 0;
+    for (size_t i = 0; i < b.size(); ++i) {
+        if (b[i] == '{' || b[i] == '[') ++deep;
+        else if (b[i] == '}' || b[i] == ']') --deep;
+        else if (b[i] == '"') {
+            const size_t from = ++i;
+            while (i < b.size() && b[i] != '"') i += b[i] == '\\' ? 2 : 1;
+            size_t next = i + 1;
+            while (next < b.size() && (b[next] == ' ' || b[next] == '\n' || b[next] == '\r' || b[next] == '\t')) ++next;
+            if (deep == 1 && next < b.size() && b[next] == ':') keys.emplace_back(b.begin() + (long)from, b.begin() + (long)std::min(i, b.size()));
+        }
+    }
+    return keys;
+}
+
 bool writeFile(const std::string& path, const std::string& text) {
     FILE* f = fopen(path.c_str(), "wb");
     if (!f) {

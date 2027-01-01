@@ -184,16 +184,18 @@ void Kit::hush(const std::string& name) { if (auto i = sounds_.find(name); i != 
 
 // --- the picture ------------------------------------------------------------
 
-void Kit::frame(float w, float h, float top, float bottom, bool phone) {
+void Kit::frame(float w, float h, float top, float bottom, bool phone, int console) {
     w_ = w;
     h_ = h;
     top__ = top;
     bottom_ = bottom;
     phone_ = phone;
-    const bool turned = phone && lies_;
+    turned_ = console;
+    // A phone is turned to the left for it, a console back to how it usually lies.
+    const bool turned = lies_ && (phone || console), other = !phone && console == 2;
     wide_ = turned ? h : w;
     high_ = turned ? w : h;
-    base_ = turned ? Matrix{0, 1, -1, 0, w, 0} : Matrix();
+    base_ = !turned ? Matrix() : other ? Matrix{0, -1, 1, 0, 0, h} : Matrix{0, 1, -1, 0, w, 0};
     if (turned) middle_ = {top, 0, h - top - bottom, w};
     else if (lies_) middle_ = {0, 0, w, h};
     else {
@@ -206,7 +208,7 @@ void Kit::lie(bool on) {
     if (on == lies_) return;
     lies_ = on;
     letGo();
-    frame(w_, h_, top__, bottom_, phone_);
+    frame(w_, h_, top__, bottom_, phone_, turned_);
 }
 
 void Kit::lay() {

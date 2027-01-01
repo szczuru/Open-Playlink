@@ -19,7 +19,7 @@
     "../knowledge-is-power/byo-apk/vpk.py"
   ],
   "module": "ticket_to_ride_assets",
-  "steps": 1090,
+  "steps": 1089,
   "targets": {
     "switch": {
       "runtime": "port/platform/switch/ticket-to-ride.nro",

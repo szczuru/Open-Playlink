@@ -124,7 +124,7 @@ public:
             case Button::RightShoulder: front_.zoom(1.4f); break;
             case Button::Extra: press("mytickets"); break;
             case Button::View: press("look"); press("watch"); break;
-            case Button::Address: if (front_.screen() == Front::Servers) ask({"IP PS4", address_, 15, true}); break;
+            case Button::Address: if (!playing()) ask({"IP PS4", address_, 15, true}); break;
             default: break;
         }
     }
@@ -251,6 +251,12 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
                           "Intro_J_Disconnected", "card_dealt3", "cash_register3", "putTrackPiece", "startGame", "ticketCompletedVictory", "victoryJingle"})
         list.push_back({n, s.data + "snd/" + n + ".ogg"});
     return list;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all = jsonKeys(s.data + "texts.json");
+    if (std::find(all.begin(), all.end(), "pl") == all.end()) all.push_back("pl");          // our own, see Front::say
+    return all;
 }
 
 } // namespace playlink

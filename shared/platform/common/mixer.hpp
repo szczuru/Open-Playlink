@@ -12,7 +12,7 @@ namespace playlink {
 class Mixer : public Sound {
 public:
     ~Mixer() override;
-    void load(const std::vector<std::pair<std::string, std::string>>& files);       // name and path
+    void load(const std::vector<std::pair<std::string, std::string>>& files) override;
     void play(const std::string& name, float volume, bool loop) override;
     void stop(const std::string& name) override;
     void stopAll() override;

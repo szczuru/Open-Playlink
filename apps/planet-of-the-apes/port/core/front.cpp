@@ -633,7 +633,7 @@ void Front::button(Button b, bool down) {
             else if (visible("JoinScreen")) device_.quit();
             else for (const char* s : {"WifiHotspotScreen", "BioFactionSelect", "BioCharacterSelect"}) if (visible(s)) { call(s, "OnBack", ""); break; }
             break;
-        case Button::Address: if (visible("JoinScreen")) device_.askAddress(); break;
+        case Button::Address: if (link_.state() == Link::Disconnected) device_.askAddress(); break;
         default: break;
     }
 }

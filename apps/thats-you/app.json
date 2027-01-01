@@ -22,7 +22,7 @@
     "../knowledge-is-power/byo-apk/vpk.py"
   ],
   "module": "thats_you_assets",
-  "steps": 60,
+  "steps": 301,
   "targets": {
     "switch": {
       "runtime": "port/platform/switch/thats-you.nro",
@@ -32,11 +32,13 @@
     "vita": {
       "runtime": "port/platform/vita/thats-you.vpk",
       "output": "vpk",
+      "steps": 310,
       "status": "untested"
     },
     "ios": {
       "runtime": "port/platform/ios/thats-you.ipa",
       "output": "ipa",
+      "steps": 310,
       "status": "untested"
     },
     "deck": {

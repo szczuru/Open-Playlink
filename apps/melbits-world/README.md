@@ -13,7 +13,9 @@ Port telefonicznego pada do gry PlayLink na PS4. Potrzebny jest własny plik APK
 
 ## Sterowanie
 
-Telefon trzyma się pionowo, więc na konsolach obraz jest pośrodku. Gdy gracz dostaje dwie przeszkody naraz, zajmują cały ekran.
+Telefon trzyma się pionowo. Na konsolach obraz jest pośrodku, a w menu Open PlayLink (przytrzymany + / START / MENU) można go obrócić i trzymać konsolę pionowo. Gdy gracz dostaje dwie przeszkody naraz, zajmują cały ekran, a konsolę trzyma się wtedy poziomo.
+
+Oryginał nie ma polskiego. Tłumaczenie portu jest w `byo-apk/polish.json`.
 
 | | |
 | --- | --- |

@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <sstream>
 
-namespace playlink { const About kAbout{"thats-you", "That's You!", true, false, true}; }
+namespace playlink { const About kAbout{"thats-you", "That's You!", true, false, true, true}; }
 
 namespace thatsyou {
 
@@ -92,7 +92,7 @@ public:
         client_ = std::make_unique<Client>(link_, d);
         client_->note = [this](const std::string& t) { note(t); };
         // A camera only where there is one; elsewhere the player's own pictures.
-        photos_ = std::make_unique<Photos>(painter_, m.gpu, system_.camera, system_.data, system_.saves, system_.height <= 544);
+        photos_ = std::make_unique<Photos>(painter_, m.gpu, system_.camera, system_.data, system_.saves, std::min(system_.width, system_.height) <= 544);
         view_ = std::make_unique<View>(gui_, painter_, m.gpu, m.sound, *client_, *photos_, finder_, *this, settings_, std::move(words), load(system_.data + "sounds.json"));
         view_->pad = !system_.phone;
         targets();
@@ -120,7 +120,7 @@ public:
     void draw() override {
         painter_.begin(system_.width, system_.height);
         view_->draw((float)system_.width, (float)system_.height, system_.safeTop, system_.safeBottom);
-        if (view_->pad && !system_.phone && !view_->upright) help();
+        if (view_->pad && !system_.phone) help();
         painter_.end();
     }
 
@@ -135,7 +135,6 @@ public:
         if (!down) return;
         int dx = b == playlink::Button::Left ? -1 : b == playlink::Button::Right ? 1 : 0, dy = b == playlink::Button::Up ? -1 : b == playlink::Button::Down ? 1 : 0;
         if (dx || dy) {
-            if (view_->upright) { const int x = dx; dx = -dy; dy = x; }       // as the picture is held
             view_->step(dx, dy);
             return;
         }
@@ -143,7 +142,7 @@ public:
             case playlink::Button::Back: view_->back(); break;
             case playlink::Button::Menu: view_->menu(); break;
             case playlink::Button::Extra: view_->toss(); break;
-            case playlink::Button::View: if (view_->top()) view_->address(); else if (!system_.phone) { view_->wake(); view_->upright = !view_->upright; } break;
+            case playlink::Button::View: if (view_->top()) view_->address(); break;
             case playlink::Button::Address: view_->address(); break;
             case playlink::Button::LeftShoulder: if (view_->drawing()) view_->undo(); else if (view_->shooting()) view_->swapPhoto(-1); break;
             case playlink::Button::RightShoulder: if (view_->drawing()) view_->nextTool(); else if (view_->shooting()) view_->swapPhoto(1); break;
@@ -175,6 +174,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; view_->wake(); finder_.start(); }
     bool playing() const override { return client_->connected() || client_->connecting(); }
+    bool asksAddress() const override { return view_->asksAddress(); }
     bool quitting() const override { return quit_; }
     void leave() override { if (client_->connected() || client_->connecting()) client_->leave(); }
 
@@ -227,7 +227,7 @@ private:
             if (view_->shooting() && !photos_->camera()) row("L / R", "inne zdjęcie", "other photo");
             row(b, view_->top() ? "koniec" : "powrót", view_->top() ? "quit" : "back");
         }
-        if (view_->top()) row(v, "adres PS4", "PS4 address"); else row(v, "obróć obraz", "turn the picture");
+        if (view_->top()) row(v, "adres PS4", "PS4 address");
         row(menu, "opcje", "options");
         // Beside the picture, where the screen is wider than it.
         const float size = (float)system_.height * 0.028f, right = view_->right + size;
@@ -279,6 +279,15 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
     for (auto& e : list.items()) if (e.items().size() > 3) for (auto& f : e.items()[3].items()) {
         const std::string& name = f.asString();
         if (std::none_of(all.begin(), all.end(), [&](auto& a) { return a.first == name; })) all.push_back({name, s.data + "snd/" + name + ".ogg"});
+    }
+    return all;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all;
+    for (const char* l : {"en", "en-gb", "pl", "cs", "da", "de", "el", "es", "es-mx", "fi", "fr", "fr-ca", "hu", "it", "nl", "no", "pt", "pt-br", "ru", "sv", "tr"}) {
+        FILE* f = fopen((s.data + "text/" + l + ".tsv").c_str(), "rb");
+        if (f) { fclose(f); all.push_back(l); }
     }
     return all;
 }

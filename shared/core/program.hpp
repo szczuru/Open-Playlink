@@ -19,9 +19,11 @@ using kip::IUdp;
 struct System {
     std::string data, saves;            // folders, ending with a slash: files made from the user's APK; settings and log
     int width = 0, height = 0;          // of the picture, in pixels
+    int turned = 0;                     // a console held upright, 1: with its left side up, 2: with its right one; the sizes are those of the picture
     bool phone = false;                 // a phone: its own way of holding, no buttons
     bool nintendo = false;              // names of the buttons
     std::string device, language;       // like "pl" or "en-us"
+    bool chosen = false;                // the language by the player, who wants it even if the PS4 speaks another one
     uint32_t ip = 0, mask = 0;          // of the network, in host order; 0 when unknown
     std::function<void(void*, size_t)> random;
     std::function<void(int)> vibrate;   // for so many milliseconds; empty when the device cannot
@@ -36,6 +38,7 @@ struct Sound {
     virtual void play(const std::string& name, float volume, bool loop) = 0;
     virtual void stop(const std::string& name) = 0;
     virtual void stopAll() = 0;
+    virtual void load(const std::vector<std::pair<std::string, std::string>>& /*files*/) {}       // name and path
 };
 
 // How the device is held, in units of the gravity of the earth. x goes to the right of the screen, y to its top and z out of it towards the
@@ -65,6 +68,7 @@ struct Program {
     virtual void wake() {}                                  // the device has slept: its sockets are gone
     virtual bool playing() const = 0;                       // connected: the device must stay awake
     virtual bool quitting() const = 0;
+    virtual bool asksAddress() const { return !playing(); }             // Button::Address does something now
     virtual void leave() = 0;                               // the program is being closed
 };
 
@@ -73,6 +77,7 @@ struct About {
     const char* title;
     bool portrait;                      // how a phone is held
     bool motion = false, camera = false;        // what else of the device it needs
+    bool turned = false;                // a console is held upright too, unless the player wants it otherwise
 };
 extern const About kAbout;
 
@@ -80,8 +85,11 @@ struct Machine { System& system; Gpu& gpu; Sound& sound; std::function<std::uniq
 std::unique_ptr<Program> createProgram(const Machine& m);
 // Names and files of all sounds; asked for before the program starts.
 std::vector<std::pair<std::string, std::string>> soundFiles(const System& s);
+// The languages that the player can choose from, by the names that System::language takes.
+std::vector<std::string> languages(const System& s);
 
 bool readFile(const std::string& path, std::vector<uint8_t>& out);
+std::vector<std::string> jsonKeys(const std::string& path);         // of the object that the file is, without reading what they stand for
 bool writeFile(const std::string& path, const std::string& text);       // makes the folder when needed
 
 } // namespace playlink

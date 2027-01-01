@@ -155,6 +155,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; kit_->letGo(); play_->wake(); }
     bool playing() const override { return link_.stage() != Link::Off; }
+    bool asksAddress() const override { return play_->asks(); }
     bool quitting() const override { return quit_; }
     void leave() override {                                 // as the button of the game: the PS4 need not wait
         if (link_.stage() == Link::Joined) play_->send("PlayerStatusListener", Out().set("forgetme", true));
@@ -261,6 +262,15 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
     if (!readFile(s.data + "sounds.json", b)) return all;
     const kip::Json list = kip::Json::parse((const char*)b.data(), b.size());
     for (auto& i : list.items()) all.push_back({i.asString(), s.data + "snd/" + i.asString() + ".ogg"});
+    return all;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all;
+    for (const char* l : {"en", "en-us", "pl", "fr", "it", "de", "es", "es-us", "pt-br", "ru"}) {
+        FILE* f = fopen((s.data + "text/" + l + ".json").c_str(), "rb");
+        if (f) { fclose(f); all.push_back(l); }
+    }
     return all;
 }
 

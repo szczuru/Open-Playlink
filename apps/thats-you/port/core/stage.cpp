@@ -229,13 +229,12 @@ void View::ground(float width, float height) {
 void View::draw(float width, float height, float top, float bottom) {
     painter_.fill({}, {0, 0, width, height}, 0xFF241F17);
     ground(width, height);
-    // The screen of the original in the middle, in its own shape; on a turned picture along the long side.
-    const float w = upright ? height : width, h = (upright ? width : height) - top - bottom;
+    // The screen of the original in the middle, in its own shape.
+    const float w = width, h = height - top - bottom;
     const float k = std::min(w / kWidth, h / kHeight), cy = top + h / 2;
     Matrix m = Matrix::move(w / 2, cy) * Matrix::scale(k, -k);
-    if (upright) m = Matrix{0, -1, 1, 0, 0, height} * m;
     gui_.frame(m, {0, 0, width, height});
-    right = upright ? width : width / 2 + kWidth / 2 * k;
+    right = width / 2 + kWidth / 2 * k;
     gui_.draw(gui_.root);
     if (!pad) return;
     auto ring = [&](Vec c, float r, float thick) {
@@ -379,9 +378,8 @@ void View::pointer(float x, float y, float dt) {
     if (!drawing() || (std::fabs(x) < 0.12f && std::fabs(y) < 0.12f)) return;
     const float speed = 900 / std::sqrt(zoom_);
     auto part = [](float v) { return v * std::fabs(v); };
-    const Vec turned = upright ? Vec{-part(y), part(x)} : Vec{part(x), part(y)};      // with the picture
-    cursor_.x = std::clamp(cursor_.x + turned.x * speed * dt, -kWidth / 2, kWidth / 2);
-    cursor_.y = std::clamp(cursor_.y - turned.y * speed * dt, -kHeight / 2, kHeight / 2);
+    cursor_.x = std::clamp(cursor_.x + part(x) * speed * dt, -kWidth / 2, kWidth / 2);
+    cursor_.y = std::clamp(cursor_.y - part(y) * speed * dt, -kHeight / 2, kHeight / 2);
     if (fingers_.count(-7)) { const Vec p = gui_.view()(cursor_.x, cursor_.y); touch(-7, true, p.x, p.y); }
 }
 

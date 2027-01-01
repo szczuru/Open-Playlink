@@ -41,6 +41,14 @@ jobs:
         run: |
           python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q -r byo-apk/requirements.txt
           /tmp/venv/bin/python byo-apk/test_package.py
+      - name: The menu around every game
+        working-directory: .
+        run: |
+          kip=apps/knowledge-is-power/port/core
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=undefined,address shared/tests/shell_test.cpp shared/core/shell.cpp shared/core/painter.cpp \
+            shared/platform/common/raster.cpp $kip/json.cpp $kip/text.cpp -pthread -o /tmp/shell
+          mkdir -p /tmp/menu/font
+          /tmp/shell shared/fonts/LiberationSans-Bold.ttf /tmp/menu
       - name: Hidden Agenda with a made-up PS4
         working-directory: .
         run: |

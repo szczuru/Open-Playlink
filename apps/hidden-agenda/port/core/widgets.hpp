@@ -81,6 +81,7 @@ struct Theme {
     int fonts[3] = {};                                      // of titles, of texts, the default of the engine
     std::map<std::string, kip::Json> texts;                 // by language
     std::string language = "en-US";
+    bool chosen = false;                                    // by the player: the PS4 does not change it
     std::function<void(const std::string&)> play;           // a sound
     std::string say(const std::string& key) const;
 };

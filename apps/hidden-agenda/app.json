@@ -17,7 +17,7 @@
     "../knowledge-is-power/byo-apk/vpk.py"
   ],
   "module": "hidden_agenda_assets",
-  "steps": 145,
+  "steps": 144,
   "targets": {
     "switch": {
       "runtime": "port/platform/switch/hidden-agenda.nro",

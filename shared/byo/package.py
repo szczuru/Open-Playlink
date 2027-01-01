@@ -8,7 +8,9 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import zipfile
 
 import apkverify
@@ -55,6 +57,24 @@ def check(game, apk_path, extra_path=None):
     return info
 
 
+def xapk(path, folder):
+    """(APK, OBB or None) out of an XAPK, which is a ZIP with both; (path, None) for a plain APK."""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        if "AndroidManifest.xml" in names:
+            return path, None
+        apks = sorted((n for n in names if n.endswith(".apk") and "/" not in n), key=lambda n: -z.getinfo(n).file_size)
+        if not apks:
+            raise apkverify.ApkError("To nie jest plik APK / This is not an APK file")
+        found = [apks[0]] + [n for n in names if n.startswith("Android/obb/") and os.path.basename(n).startswith("main.") and n.endswith(".obb")][:1]
+        out = []
+        for name, ours in zip(found, ("app.apk", "extra.obb")):         # the names in the file are not used
+            out.append(os.path.join(folder, ours))
+            with z.open(name) as source, open(out[-1], "wb") as target:
+                shutil.copyfileobj(source, target, 1 << 20)
+        return out[0], out[1] if len(out) > 1 else None
+
+
 def convert(game, info, apk_path, extra_path, target, progress=None):
     entries = []
     for entry in game.convert(apk_path, extra_path, target):
@@ -83,7 +103,7 @@ def pack(game, apk_path, files, target, program):
     root = "switch/" + game.program
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:     # pictures and sounds are compressed already
-        z.writestr(root + ".nro", nro.with_icon(program, nro.jpeg(icon)))
+        z.writestr("%s/%s.nro" % (root, game.program), nro.with_icon(program, nro.jpeg(icon)))
         for rel, data in files:
             z.writestr(root + "/" + rel, data)
     return out.getvalue()
@@ -125,7 +145,7 @@ def main(game):
         p = sub.add_parser(name, help=text)
         p.add_argument("apk")
         if game.extra:
-            p.add_argument("extra", help=game.extra[0])
+            p.add_argument("extra", nargs="?", help=game.extra[0] + "; w XAPK jest już w środku")
         else:
             p.set_defaults(extra=None)
         if name != "verify":
@@ -134,7 +154,12 @@ def main(game):
         if name == "build":
             p.add_argument("--program", required=True, help="zbudowany program z port/platform/")
     args = ap.parse_args()
+    folder = None
     try:
+        if zipfile.is_zipfile(args.apk):
+            folder = tempfile.mkdtemp()
+            args.apk, inside = xapk(args.apk, folder)
+            args.extra = args.extra or inside
         info = check(game, args.apk, args.extra)
         print("Pakiet:   %(package)s\nWersja:   %(versionName)s (%(versionCode)s)\nSHA-256:  %(sha256)s\nPodpis:   prawidłowy" % info)
         if args.command == "extract":
@@ -149,4 +174,7 @@ def main(game):
     except (apkverify.ApkError, OSError) as e:
         print("Błąd: %s" % e, file=sys.stderr)
         return 1
+    finally:
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
     return 0

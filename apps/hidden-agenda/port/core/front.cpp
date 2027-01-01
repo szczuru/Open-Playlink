@@ -351,7 +351,7 @@ void Front::revealTick(Reveal& r) {
 
 void Front::tick(float dt, float height) {
     timer_ += dt;
-    if (!link_.language.empty() && theme_.language != link_.language) {
+    if (!theme_.chosen && !link_.language.empty() && theme_.language != link_.language) {
         std::string l = link_.language;
         std::replace(l.begin(), l.end(), '_', '-');
         if (theme_.texts.count(l)) theme_.language = l;

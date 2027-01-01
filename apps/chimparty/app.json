@@ -26,7 +26,7 @@
     "../knowledge-is-power/byo-apk/vpk.py"
   ],
   "module": "chimparty_assets",
-  "steps": 60,
+  "steps": 281,
   "targets": {
     "switch": {
       "runtime": "port/platform/switch/chimparty.nro",

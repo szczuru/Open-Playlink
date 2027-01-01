@@ -1,6 +1,7 @@
 // iOS front end of the ports: Metal puts the screens together (ios_gpu.h of Knowledge is Power), with touch, the system keyboard, BSD
 // sockets and RemoteIO.
 #include "../../../apps/knowledge-is-power/port/platform/common/bsd_udp.hpp"
+#include "../../core/shell.hpp"
 #include "../common/mixer.hpp"
 
 #import <AVFoundation/AVFoundation.h>
@@ -180,9 +181,8 @@ private:
     }
     wifi(_system.ip, _system.mask);
     _mixer = std::make_unique<Mixer>();
-    _mixer->load(soundFiles(_system));
     _audio = std::make_unique<AudioOutput>(*_mixer);
-    _program = createProgram({_system, *_gpu, *_mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
+    _program = createShell({_system, *_gpu, *_mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
     if (!_asleep) { _audio->start(); _link.paused = NO; }
 }
 

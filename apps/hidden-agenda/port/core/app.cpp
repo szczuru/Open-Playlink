@@ -47,12 +47,12 @@ public:
         theme_.fonts[1] = painter_.font(f + "sub.ttf", plain);
         theme_.fonts[2] = plain;
         theme_.language = language(system_.language);
+        theme_.chosen = system_.chosen;
 
         const Json s = load(system_.saves + "settings.json");
         link_.playerName = s["name"].asString();
         link_.id = s["id"].asString();
         for (int i = 0; i < 4 && i < (int)s["machine"].items().size(); ++i) link_.machine[i] = (uint32_t)s["machine"].items()[i].asDouble();
-        turned_ = system_.phone ? 0 : std::clamp(s["turned"].asInt(), 0, 2);
         address_ = s["address"].asString();
         if (link_.id.empty()) {
             uint8_t r[16] = {};
@@ -94,7 +94,7 @@ public:
         if (cursorFor_ > 0) cursor(cursor_, 1);
         if (stickDown_) cursor(stickAt_, 0.7f);
         painter_.unclip();
-        if (!system_.phone && !turned_) help();
+        if (!system_.phone && view_.tx > height_ * 0.2f) help();
         painter_.end();
     }
 
@@ -111,8 +111,6 @@ public:
     void stick(float x, float y, float dt) override {
         x = std::clamp(x + (pad_[1] - pad_[0]) * 0.7f, -1.f, 1.f);
         y = std::clamp(y + (pad_[3] - pad_[2]) * 0.7f, -1.f, 1.f);
-        // As seen by someone who holds the device the way the picture stands.
-        if (turned_) { const float o = x; x = turned_ == 1 ? y : -y; y = turned_ == 1 ? -o : o; }
         stick_ = {x, y};
         if (front_->aiming()) { cursorFor_ = 0; return; }
         if (x == 0 && y == 0) { cursorFor_ = std::max(0.f, cursorFor_ - dt); return; }
@@ -148,18 +146,11 @@ public:
             case Button::Menu: front_->menu(); break;
             case Button::Extra: front_->takeOver(); break;
             case Button::LeftShoulder: case Button::RightShoulder: front_->logBook(); break;
-            case Button::View:
-                if (system_.phone) break;
-                turned_ = (turned_ + 1) % 3;
-                letGo();
-                place();
-                save();
-                break;
             case Button::Left: front_->fingers.onSwipe(Fingers::Left); break;
             case Button::Right: front_->fingers.onSwipe(Fingers::Right); break;
             case Button::Up: if (Widget* l = front_->scroller()) l->scroll -= 300; else front_->fingers.onSwipe(Fingers::Up); break;
             case Button::Down: if (Widget* l = front_->scroller()) l->scroll += 300; break;
-            case Button::Address: if (front_->state() == Front::ServerList) ask({"IP PS4", address_, 15, true}); break;
+            case Button::Address: if (!playing()) ask({"IP PS4", address_, 15, true}); break;
             default: break;
         }
     }
@@ -182,7 +173,7 @@ public:
         save();
     }
 
-    void resized(System& s) override { system_ = s; place(); link_.search(s.ip, s.mask, number(address_)); }
+    void resized(System& s) override { system_ = s; letGo(); place(); link_.search(s.ip, s.mask, number(address_)); }
     void wake() override { link_.open(); }
     bool playing() const override { return link_.connected(); }
     bool quitting() const override { return false; }
@@ -230,7 +221,7 @@ private:
     void save() {
         Json j = Json::object(), m = Json::array();
         for (uint32_t v : link_.machine) m.push(Json((double)v));
-        j.set("name", link_.playerName).set("id", link_.id).set("machine", m).set("turned", turned_).set("address", address_);
+        j.set("name", link_.playerName).set("id", link_.id).set("machine", m).set("address", address_);
         writeFile(system_.saves + "settings.json", j.dump());
     }
 
@@ -250,23 +241,12 @@ private:
         waiting_.assign(names.begin(), names.end());
     }
 
-    // 0: upright in the middle of a wide screen. 1, 2: the device is held upright, its left or its right side up.
+    // Upright, in the middle of a wide screen.
     void place() {
         const float w = (float)system_.width, h = (float)system_.height;
-        if (system_.phone) {
-            width_ = w;
-            height_ = h - system_.safeTop - system_.safeBottom;
-            view_ = Matrix::move(0, system_.safeTop);
-            if (width_ > height_ * 0.75f) { width_ = height_ * 0.75f; view_ = Matrix::move((w - width_) / 2, system_.safeTop); }
-        } else if (!turned_) {
-            height_ = h;
-            width_ = std::floor(h * 0.75f);
-            view_ = Matrix::move(std::floor((w - width_) / 2), 0);
-        } else {
-            width_ = h;
-            height_ = w;
-            view_ = turned_ == 1 ? Matrix{0, -1, 1, 0, 0, h} : Matrix{0, 1, -1, 0, w, 0};
-        }
+        height_ = h - system_.safeTop - system_.safeBottom;
+        width_ = std::min(w, std::floor(height_ * 0.75f));
+        view_ = Matrix::move(std::floor((w - width_) / 2), system_.safeTop);
     }
 
     // One finger, in the picture.
@@ -380,7 +360,7 @@ private:
     // What the buttons do, beside the picture.
     void help() {
         const bool pl = theme_.language == "pl-PL";
-        const char *a = system_.nintendo ? "A" : "X", *b = system_.nintendo ? "B" : "O", *x = system_.nintendo ? "X" : "\xE2\x96\xA1", *y = system_.nintendo ? "Y" : "\xE2\x96\xB3";
+        const char *a = system_.nintendo ? "A" : "X", *b = system_.nintendo ? "B" : "O", *x = system_.nintendo ? "X" : "\xE2\x96\xA1";
         const bool deck = system_.device == "Steam Deck";
         const char* menu = deck ? "MENU" : system_.nintendo ? "+" : "START";
         const char* address = deck ? "VIEW" : system_.nintendo ? "-" : "SELECT";
@@ -404,7 +384,6 @@ private:
             case Front::ServerList: row(address, "adres PS4", "PS4 address"); [[fallthrough]];
             default: row(a, "wyb\xC3\xB3r", "select"); row(b, "powr\xC3\xB3t", "back"); break;
         }
-        row(y, "obr\xC3\xB3t obrazu", "turn picture");
         const float side = view_.tx, size = system_.height * 0.03f, left = side + width_ + side * 0.08f;
         float at = system_.height * 0.5f - rows.size() * size * 1.7f / 2;
         const int font = theme_.fonts[1];
@@ -428,7 +407,7 @@ private:
     std::unique_ptr<Front> front_;
     std::vector<std::string> waiting_;
     FILE* log_ = nullptr;
-    int lines_ = 0, seen_ = 0, turned_ = 0;
+    int lines_ = 0, seen_ = 0;
     double time_ = -1, netTime_ = -1, first_ = -1;
     std::string address_;
 
@@ -460,6 +439,10 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
     const kip::Json volumes = agenda::load(s.data + "sounds.json");
     for (auto& v : volumes.members()) list.push_back({v.first, s.data + "snd/" + v.first + ".ogg"});
     return list;
+}
+
+std::vector<std::string> languages(const System& s) {
+    return jsonKeys(s.data + "texts.json");
 }
 
 } // namespace playlink

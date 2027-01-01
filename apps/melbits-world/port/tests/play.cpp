@@ -1,6 +1,6 @@
 // Plays through the application with a made-up PS4 and checks what each side receives.
 //   play                                       only the protocol: needs no files
-//   play <data folder> [out] [switch|vita|phone|blind] [language or number]
+//   play <data folder> [out] [switch|vita|phone|upright|upright2|blind] [language or number]
 //                                              all screens, with the files made from an APK; pictures of them go to `out`
 #include "../core/client.hpp"
 #include "../../../../shared/platform/common/raster.hpp"
@@ -223,14 +223,15 @@ struct Player {
     double t = 0, spent = 0, worst = 0;
     int pictures = 0;
     Motion move{{0, 0, -1}, {0, 0, -1}};
-    bool moves = true;
+    bool moves = true, flat = false;
 
-    Player(const std::string& data, const std::string& o, int w, int h, bool phone, const std::string& p, const char* language, bool camera = true, const std::string& saved = "") : out(o), prefix(p) {
+    Player(const std::string& data, const std::string& o, int w, int h, bool phone, const std::string& p, const char* language, bool camera = true, const std::string& saved = "", int turned = 0) : out(o), prefix(p) {
         system.data = data;
         system.saves = o + "/saves-" + p + "/";
         system.width = w;
         system.height = h;
         system.phone = phone;
+        system.turned = turned;
         system.nintendo = w == 1280;
         system.device = "test";
         system.language = language;
@@ -261,7 +262,13 @@ struct Player {
     void hold(float x, float y, float z) { const float l = std::sqrt(x * x + y * y + z * z); move = {{x / l, y / l, z / l}, {x / l, y / l, z / l}}; }
     void shake(double s) { const Motion was = move; for (const double end = t + s; t < end;) { move.acceleration[0] = (int)(t * 15) % 2 ? 2.f : -2.f; run(0.03); } move = was; }
     void shot(const std::string& name) { run(0.04); if (!out.empty()) stbi_write_png((out + "/" + prefix + name + ".png").c_str(), system.width, system.height, 4, screen.data(), system.width * 4); }
-    void press(Button b, double hold = 0.1) { app->button(b, true); run(hold); app->button(b, false); run(0.1); }
+    // Two controls: an upright console is laid down again, and its cross means what is printed on it. The menu around the game gives it as the picture stands.
+    Button asHeld(Button b) const {
+        static const Button round[4] = {Button::Up, Button::Right, Button::Down, Button::Left};
+        for (int i = 0; i < 4 && flat; ++i) if (b == round[i]) return round[(i + (system.turned == 1 ? 1 : 3)) % 4];
+        return b;
+    }
+    void press(Button b, double hold = 0.1) { b = asHeld(b); app->button(b, true); run(hold); app->button(b, false); run(0.1); }
     void sticks(float lx, float ly, float rx, float ry) { app->sticks(lx, ly, rx, ry); app->stick(std::fabs(lx) > std::fabs(rx) ? lx : rx, std::fabs(ly) > std::fabs(ry) ? ly : ry, 1 / 30.f); }
     // Units of the canvas from its middle, y up; `high`: units from the top to the bottom.
     void at(bool down, float x, float y, float high = 1920) { const float k = (float)system.height / high; app->touch(0, down, (float)system.width / 2 + x * k, (float)system.height / 2 - y * k); }
@@ -298,10 +305,10 @@ static std::string worlds(int i, bool open) { return "{\"mainMenu\":null,\"world
 static std::string album(int item, int type, bool open) { return "{\"mainMenu\":null,\"worldSelection\":null,\"album\":{\"selectedItem\":" + std::to_string(item) + ",\"albumType\":" + std::to_string(type) + ",\"unlockedItem\":" + (open ? "true" : "false") + "}}"; }
 static std::string roles(std::initializer_list<std::pair<int, int>> v) { std::string s; for (auto& r : v) s += (s.empty() ? "{" : ",{") + std::string("\"controlIndex\":") + std::to_string(r.first) + ",\"widgetType\":" + std::to_string(r.second) + "}"; return "[" + s + "]"; }
 
-static void screens(const std::string& data, const std::string& out, int w, int h, bool phone, const std::string& prefix, const char* language) {
+static void screens(const std::string& data, const std::string& out, int w, int h, bool phone, const std::string& prefix, const char* language, int turned = 0) {
     net = {};
     net.present = false;
-    Player p(data, out, w, h, phone, prefix, language);
+    Player p(data, out, w, h, phone, prefix, language, true, "", turned);
     p.run(1); p.shot("01-welcome");
     p.press(Button::Accept); p.run(1); p.shot("02-tutorial");
     CHECK(p.saved()["taught"].asInt() == 0);
@@ -436,7 +443,7 @@ static void screens(const std::string& data, const std::string& out, int w, int 
     const int pairs[][2] = {{1, 2}, {3, 4}, {5, 1}, {6, 3}};
     int n = 0;
     for (auto& c : pairs) {
-        p.ps4.game(roles({{3, c[0]}, {4, c[1]}}), n % 2 == 0); p.run(0.6); p.shot("57-two" + std::to_string(n));
+        p.ps4.game(roles({{3, c[0]}, {4, c[1]}}), n % 2 == 0); p.run(0.6); p.flat = turned; p.shot("57-two" + std::to_string(n));
         if (n == 0) {
             p.ps4.got.clear();
             p.press(Button::Accept); p.run(0.2);
@@ -450,6 +457,7 @@ static void screens(const std::string& data, const std::string& out, int w, int 
         }
         ++n;
     }
+    p.flat = false;
 
     // --- viruses, upright and lying
     for (int two = 0; two < 2; ++two) {
@@ -553,6 +561,7 @@ int main(int argc, char** argv) {
         const std::string data = argv[1], out = argc > 2 ? argv[2] : "", device = argc > 3 ? argv[3] : "switch", language = argc > 4 ? argv[4] : "en";
         if (device == "vita") screens(data, out, 960, 544, false, "vita-", language.c_str());
         else if (device == "phone") screens(data, out, 750, 1334, true, "phone-", language.c_str());
+        else if (device == "upright" || device == "upright2") screens(data, out, 720, 1280, false, device + "-", language.c_str(), device == "upright" ? 1 : 2);
         else if (device == "blind") blind(data, out, (unsigned)atoi(language.c_str()));
         else screens(data, out, 1280, 720, false, "switch-", language.c_str());
     }

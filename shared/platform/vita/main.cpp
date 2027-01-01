@@ -2,6 +2,7 @@
 // buttons, the system keyboard dialog, BSD sockets and sceAudioOut.
 #include "../../../apps/knowledge-is-power/port/core/text.hpp"
 #include "../../../apps/knowledge-is-power/port/platform/common/bsd_udp.hpp"
+#include "../../core/shell.hpp"
 #include "../common/mixer.hpp"
 
 #include <algorithm>
@@ -293,8 +294,7 @@ static void run(vita2d_pgf* font, VitaGpu& gpu) {
     if (kAbout.camera) { camera = std::make_unique<VitaCamera>(); system.camera = camera.get(); }
     if (kAbout.motion) sceMotionStartSampling();
     Mixer mixer;
-    mixer.load(soundFiles(system));
-    auto program = createProgram({system, gpu, mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
+    auto program = createShell({system, gpu, mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
     AudioOutput audio(mixer);
     audio.start();
     Input input;

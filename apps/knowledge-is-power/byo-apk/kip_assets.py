@@ -184,7 +184,7 @@ def build(apk_path, target, program, progress=None):
     root = folder(target)
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:     # pictures and sounds are compressed already
-        z.writestr(root + ".nro", program_with_icon(apk_path, program))
+        z.writestr("%s/%s.nro" % (root, EDITION.program), program_with_icon(apk_path, program))
         for rel, data, _ in entries:
             z.writestr(root + "/" + rel, data)
         z.writestr(root + "/manifest.json", manifest)
@@ -224,9 +224,9 @@ def extract(args, info):
     with open(os.path.join(root, "manifest.json"), "wb") as f:
         f.write(manifest_of(entries, args.target, info))
     if program:
-        with open(root + ".nro", "wb") as f:
+        with open(os.path.join(root, EDITION.program + ".nro"), "wb") as f:
             f.write(program)
-        print("Zapisano program z ikoną: %s.nro" % root)
+        print("Zapisano program z ikoną: %s" % os.path.join(root, EDITION.program + ".nro"))
     print("Zapisano %d plików (%.1f MB) do %s" % (len(entries), sum(len(d) for _, d, _ in entries) / 1e6, root))
 
 

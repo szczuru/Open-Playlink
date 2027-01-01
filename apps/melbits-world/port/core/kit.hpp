@@ -29,6 +29,7 @@ struct Device {
     virtual void remember() = 0;                            // Settings have changed
     virtual playlink::Camera* camera() = 0;
     virtual bool phone() const = 0;
+    virtual int turned() const { return 0; }                // see System
     virtual bool moves() const = 0;                         // can feel how it is held
     virtual void note(const std::string& s) = 0;
 };
@@ -101,7 +102,7 @@ public:
     void vibrate(int ms) { device.vibrate(ms); }
 
     // --- the picture and fingers
-    void frame(float w, float h, float top, float bottom, bool phone);
+    void frame(float w, float h, float top, float bottom, bool phone, int turned = 0);       // turned: see System
     void lie(bool on);                                      // the picture lies on its long side: two controls beside each other
     bool lies() const { return lies_; }
     void tick(float dt);
@@ -168,6 +169,7 @@ private:
     int best_ = 0;                                          // the highest rank when the choice was made
     float w_ = 1, h_ = 1, top__ = 0, bottom_ = 0, wide_ = 1, high_ = 1;
     bool phone_ = false, lies_ = false;
+    int turned_ = 0;
     Matrix base_;                                           // from the picture as it is held to pixels
     Rect middle_{0, 0, 1, 1};                               // of the picture as it is held
     uint32_t dice_ = 1;

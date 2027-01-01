@@ -112,6 +112,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; front_->wake(); }
     bool playing() const override { return link_.state() != Link::Idle; }
+    bool asksAddress() const override { return front_->screen() == Front::Begin || front_->screen() == Front::Search || front_->screen() == Front::List; }
     bool quitting() const override { return quit_; }
     void leave() override { link_.disconnect(); }
 
@@ -156,7 +157,9 @@ private:
                         {b, pl ? "wyjście" : "exit"}, {menu, pl ? "pauza" : "pause"}};
                 break;
         }
-        const float size = (float)system_.height * 0.028f;
+        float size = (float)std::min(system_.width, system_.height) * 0.028f, all = 2;
+        for (auto& r : rows) all += (painter_.measure(more_, size, r.first).x + painter_.measure(more_, size, r.second).x) / size + 1.85f;
+        size = std::min(size, (float)system_.width / all);      // held upright there is less room
         float x = size;
         const float y = (float)system_.height - size * 1.7f;
         for (auto& r : rows) for (int part = 0; part < 2; ++part) {
@@ -188,5 +191,9 @@ namespace playlink {
 
 std::unique_ptr<Program> createProgram(const Machine& m) { return std::make_unique<erica::App>(m); }
 std::vector<std::pair<std::string, std::string>> soundFiles(const System&) { return {}; }
+
+std::vector<std::string> languages(const System& s) {
+    return jsonKeys(s.data + "texts.json");
+}
 
 } // namespace playlink

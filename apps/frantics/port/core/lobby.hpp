@@ -19,6 +19,7 @@ public:
     void join(const std::string& address);
     void wake() { if (panel_ == List || panel_ == Teaching) { finder_.stop(); finder_.start(); } }
     bool seen() const { return panel_ != Gone; }
+    bool typing() const { return panel_ == Custom || panel_ == Opening || panel_ == List || panel_ == Failed; }        // type() does something
     bool first() const { return panel_ == Opening; }        // there is nothing to go back to
     std::unique_ptr<Node> root;
     Node& area;

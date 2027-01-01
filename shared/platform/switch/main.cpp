@@ -1,6 +1,7 @@
 // Nintendo Switch front end of the ports: the picture is put together by three cores, with touch, buttons, the system keyboard,
 // BSD sockets and audout.
 #include "../../../apps/knowledge-is-power/port/platform/common/bsd_udp.hpp"
+#include "../../core/shell.hpp"
 #include "../common/mixer.hpp"
 #include "../common/raster.hpp"
 
@@ -276,8 +277,7 @@ int main(int, char**) {
         network(system);
         Raster gpu(onAllCores);
         Mixer mixer;
-        mixer.load(soundFiles(system));
-        auto program = createProgram({system, gpu, mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
+        auto program = createShell({system, gpu, mixer, [] { return std::make_unique<kip::BsdUdp>(); }});
         AudioOutput audio(mixer);
         audio.start();
         Input input;

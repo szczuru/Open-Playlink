@@ -1,5 +1,6 @@
 {
   "id": "knowledge-is-power-decades",
+  "program": "decades",
   "name": "Knowledge is Power: Decades",
   "localName": "Wiedza to Potęga: Dekady",
   "version": "1.0",
@@ -17,13 +18,11 @@
     "vita": {
       "runtime": "../knowledge-is-power/port/platform/vita/decades.vpk",
       "output": "vpk",
-      "steps": 201,
       "status": "untested"
     },
     "ios": {
       "runtime": "../knowledge-is-power/port/platform/ios/decades.ipa",
       "output": "ipa",
-      "steps": 201,
       "status": "untested"
     },
     "deck": {

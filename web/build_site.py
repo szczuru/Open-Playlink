@@ -57,7 +57,7 @@ def build(out, branch):
                     print("%s: brak programu na iOS" % app["id"])
                     app["targets"][name] = None
                     continue
-                target["runtime"] = name + source.suffix
+                target["runtime"] = name                    # no suffix: download managers would take a .vpk away from the page
                 shutil.copy(source, files / target["runtime"])      # a missing build stops everything
         apps.append(app)
     site = {"branch": branch, "commit": stamp, "date": time.strftime("%Y-%m-%d"), "page": list(PAGE), "apps": apps}

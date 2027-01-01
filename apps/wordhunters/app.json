@@ -27,7 +27,7 @@
     "../knowledge-is-power/byo-apk/vpk.py"
   ],
   "module": "wordhunters_assets",
-  "steps": 60,
+  "steps": 203,
   "targets": {
     "switch": {
       "runtime": "port/platform/switch/wordhunters.nro",

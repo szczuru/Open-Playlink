@@ -16,7 +16,7 @@ make
 
 W Homebrew Menu program nazywa się „Knowledge is Power”, a wersja pochodzi z `app.json`. Zbudowany `kip.nro` nie ma ikony; wstawia ją z APK narzędzie `byo-apk` (`--nro`) albo strona.
 
-Na karcie SD: `kip.nro` do `switch/`, a katalog `switch/kip/` z narzędzia BYO-APK obok. Konsola i PS4 muszą być w tej samej sieci.
+Na karcie SD: `kip.nro` do `switch/kip/`, razem z plikami z narzędzia BYO-APK. Konsola i PS4 muszą być w tej samej sieci.
 
 Sterowanie: dotyk albo kursor (gałki lub krzyżak, **A** = dotknięcie), **B** = wstecz, **+** = menu.
 

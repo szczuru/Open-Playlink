@@ -399,7 +399,10 @@ void View::consoles() {
 }
 
 void View::address() {
-    if (client_.connected() || !(screen_ == Initial || screen_ == ManualIp || screen_ == Help || screen_ == ChoosePs4)) return;
+    if (!asksAddress()) return;
+    for (Over o : {Unary, Warning, Lost}) if (overs_[o].open) set(o, false);
+    if (full_) options(false);
+    if (searching_) { searching_ = false; if (client_.connecting()) client_.leave(); }
     if (screen_ != ManualIp) own(ManualIp);
     device_.ask({word("EnterIpInstruction"), settings_.address, 15, true}, [this](const std::string& s) { settings_.address = trimmed(s); device_.remember(); });
 }

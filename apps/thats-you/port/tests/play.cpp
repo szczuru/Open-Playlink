@@ -584,7 +584,7 @@ static void screens(const std::string& data, const std::string& out, int w, int 
     ps4.order(15); p.run(2); p.shot("70-over");
     p.tap(510, 954); p.run(0.5); p.shot("71-options"); p.app->button(Button::Back, true); p.run(0.4);
     p.app->button(Button::Back, true); p.run(0.8); p.shot("72-leave"); p.app->button(Button::Back, true); p.run(0.6);
-    if (!phone) { p.app->button(Button::View, true); p.run(0.3); p.shot("73-turned"); p.app->button(Button::View, true); }
+    if (!phone) for (const char* n : {"73-turned", "73b-back"}) { std::swap(p.system.width, p.system.height); p.app->resized(p.system); p.run(0.3); p.shot(n); }        // held upright
     net.reachable = false; p.run(14); p.shot("74-bad"); p.run(8); p.shot("75-lost");
     CHECK(!p.app->playing() && !p.app->quitting());
     printf("%s: %zu MB of pictures, slowest update %.0f ms, %d sounds\n", prefix.c_str(), p.gpu.bytes >> 20, p.slowest * 1000, p.speaker.played);

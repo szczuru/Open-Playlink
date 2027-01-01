@@ -20,7 +20,7 @@ static Json load(const std::string& path) {
 
 // One of the languages of the game that comes nearest to that of the device.
 static std::string choose(const std::string& folder, std::string l) {
-    static const char* all[] = {"en", "en-us", "fr", "fr-ca", "it", "de", "es", "es-es", "pt", "pt-br", "ca"};
+    static const char* all[] = {"en", "en-us", "fr", "fr-ca", "it", "de", "es", "es-es", "pt", "pt-br", "ca", "pl"};
     (void)folder;
     for (char& c : l) c = c == '_' ? '-' : (char)std::tolower((unsigned char)c);
     l = l.substr(0, l.find('.'));
@@ -113,11 +113,15 @@ public:
 
     void button(Button b, bool down) override {
         kit_->pad = true;
+        static const Button round[4] = {Button::Up, Button::Right, Button::Down, Button::Left};
+        for (int i = 0; i < 4 && lying(); ++i) if (b == round[i]) { b = round[(i + (system_.turned == 1 ? 3 : 1)) % 4]; break; }
         if (!client_->button(b, down) && down && b == Button::Back && client_->place() == Client::Start && !system_.phone) quit_ = true;
     }
 
     void sticks(float lx, float ly, float rx, float ry) override {
         if (std::fabs(lx) + std::fabs(ly) + std::fabs(rx) + std::fabs(ry) > 0.5f) kit_->pad = true;
+        const auto lay = [this](float& x, float& y) { const float o = x; if (system_.turned == 1) { x = y; y = -o; } else { x = -y; y = o; } };
+        if (lying()) { lay(lx, ly); lay(rx, ry); }
         client_->sticks(lx, ly, rx, ry);
     }
 
@@ -145,6 +149,7 @@ public:
     void resized(System& s) override { system_ = s; targets(); }
     void wake() override { time_ = netTime_ = -1; client_->wake(); }
     bool playing() const override { return link_.stage() != Link::Off; }
+    bool asksAddress() const override { return client_->place() == Client::Start && !client_->lobby().first(); }
     bool quitting() const override { return quit_; }
     void leave() override { link_.disconnect(); }
 
@@ -163,6 +168,8 @@ private:
     }
     playlink::Camera* camera() override { return system_.camera; }
     bool phone() const override { return system_.phone; }
+    int turned() const override { return system_.turned; }
+    bool lying() const { return system_.turned && kit_->lies(); }           // an upright console that the picture has laid down again
     bool moves() const override { return moves_; }
     void note(const std::string& s) override {
         if (!log_ || lines_ > 5000) return;
@@ -173,7 +180,7 @@ private:
 
     static std::string address(uint32_t ip) { char b[20]; snprintf(b, sizeof b, "%u.%u.%u.%u", ip >> 24, ip >> 16 & 255, ip >> 8 & 255, ip & 255); return b; }
 
-    void frame() { kit_->frame((float)system_.width, (float)system_.height, system_.safeTop, system_.safeBottom, system_.phone); }
+    void frame() { kit_->frame((float)system_.width, (float)system_.height, system_.safeTop, system_.safeBottom, system_.phone, system_.turned); }
 
     void random(uint8_t* to, size_t n) { if (system_.random) system_.random(to, n); }
 
@@ -259,6 +266,15 @@ std::vector<std::pair<std::string, std::string>> soundFiles(const System& s) {
     if (!readFile(s.data + "sounds.json", b)) return all;
     const kip::Json list = kip::Json::parse((const char*)b.data(), b.size());
     for (auto& i : list.members()) all.push_back({i.second.asString(), s.data + "snd/" + i.second.asString()});
+    return all;
+}
+
+std::vector<std::string> languages(const System& s) {
+    std::vector<std::string> all;
+    for (const char* l : {"en", "en-us", "pl", "fr", "fr-ca", "it", "de", "es", "es-es", "pt", "pt-br", "ca"}) {
+        FILE* f = fopen((s.data + "text/" + l + ".json").c_str(), "rb");
+        if (f) { fclose(f); all.push_back(l); }
+    }
     return all;
 }
 

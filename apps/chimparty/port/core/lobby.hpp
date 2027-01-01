@@ -18,6 +18,7 @@ public:
     void join(const std::string& address, bool aloud = true);
     void wake() { if (panel_ == Searching) { finder_.stop(); finder_.start(); } }
     bool seen() const { return panel_ != None; }
+    bool typing() const { return panel_ != None && panel_ != First && panel_ != Second && panel_ != Connecting; }     // type() does something
     Panel panel() const { return panel_; }
     Call opened, help;                                      // the two pages were read; "how do I connect?"
 

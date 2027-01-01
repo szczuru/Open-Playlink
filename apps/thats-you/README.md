@@ -12,7 +12,7 @@ Port telefonicznego pada do gry PlayLink na PS4. Potrzebny jest własny plik APK
 
 ## Sterowanie
 
-Telefon trzyma się pionowo, więc na konsolach obraz jest pośrodku, a obok niego opis przycisków. Poza menu można go też obrócić i trzymać konsolę bokiem.
+Telefon trzyma się pionowo i tak samo trzyma się konsolę. W menu Open PlayLink (przytrzymany + / START / MENU) można wybrać obraz poziomy; wtedy gra jest pośrodku, a obok niej opis przycisków.
 
 | | |
 | --- | --- |
@@ -21,7 +21,6 @@ Telefon trzyma się pionowo, więc na konsolach obraz jest pośrodku, a obok nie
 | Cofnięcie w rysowaniu | L |
 | Narzędzie (pędzel, spray, gumka) | R |
 | Powiększenie rysunku | prawa gałka albo dwa palce |
-| Obrót obrazu | Y / △ |
 | Opcje | + / START / MENU |
 | Adres PS4 | − / SELECT / VIEW przed połączeniem |
 

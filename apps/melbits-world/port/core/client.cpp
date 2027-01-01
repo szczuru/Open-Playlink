@@ -166,12 +166,13 @@ void Client::tick(float dt) {
     // As the picture is held: a phone is turned to the left when two controls lie beside each other.
     if (felt_) {
         playlink::Motion m = motion_;
-        if (world_.kit.lies() && world_.kit.device.phone())
+        const int turned = world_.kit.device.phone() ? 1 : world_.kit.device.turned();
+        if (world_.kit.lies() && turned)
             for (int i = 0; i < 2; ++i) {
                 const float* from = i ? motion_.acceleration : motion_.gravity;
                 float* to = i ? m.acceleration : m.gravity;
-                to[0] = -from[1];
-                to[1] = from[0];
+                to[0] = turned == 1 ? -from[1] : from[1];
+                to[1] = turned == 1 ? from[0] : -from[0];
             }
         world_.motion = m;
         float far = 0;

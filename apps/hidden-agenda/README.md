@@ -18,8 +18,8 @@ Oryginał działa w pionie. Na iOS jest tak samo. Na Switchu i Vicie obraz stoi 
 | X | kwadrat | przejęcie |
 | L / R | L / R | dziennik |
 | + | START | pauza |
-| Y | trójkąt | obrót obrazu |
-| − | SELECT | adres IP PS4, na liście gier |
+| − | SELECT | adres IP PS4, przed połączeniem |
+| + przytrzymany | START przytrzymany | menu Open PlayLink: język, obrót obrazu, adres PS4 |
 
 Na Steam Decku działa to jak na Switchu: te same litery przycisków, `+` to MENU (☰), a `−` to VIEW (⧉). Do wpisywania tekstu port ma własną klawiaturę ekranową.
 

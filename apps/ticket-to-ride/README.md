@@ -5,7 +5,9 @@ Port kontrolera do gry na PS4. Potrzebne są dwa pliki z tej samej instalacji:
 - APK w wersji 2.7.2,
 - `main.6472.com.daysofwonder.tt.androidPlayLink.obb`, w którym są grafiki i dźwięki.
 
-Najprościej podać oba na [stronie](https://szczuru.github.io/Open-Playlink/). Bez strony:
+Zamiast nich wystarczy jeden plik XAPK, który ma w sobie oba.
+
+Najprościej podać je na [stronie](https://szczuru.github.io/Open-Playlink/). Bez strony:
 
     python byo-apk/ticket_to_ride_assets.py --help
 

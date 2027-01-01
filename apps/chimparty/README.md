@@ -11,7 +11,7 @@ Port telefonicznego pada do gry PlayLink na PS4. Potrzebny jest własny plik APK
 
 ## Sterowanie
 
-Telefon w Chimparty trzyma się pionowo, więc na konsolach obraz jest pośrodku, a obok niego opis przycisków.
+Telefon w Chimparty trzyma się pionowo i tak samo trzyma się konsolę. W menu Open PlayLink (przytrzymany + / START / MENU) można wybrać obraz poziomy; wtedy gra jest pośrodku, a obok niej opis przycisków.
 
 | | |
 | --- | --- |
