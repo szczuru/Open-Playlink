@@ -365,22 +365,22 @@ void Painter::shape(int texture, const Gpu::Vertex* corners, int n, uint32_t tin
     for (int i = 1; i + 1 < n; ++i) { batch_.push_back(poly[0]); batch_.push_back(poly[i]); batch_.push_back(poly[i + 1]); }
 }
 
-void Painter::triangles(const Picture& p, const Gpu::Vertex* v, int count, uint32_t tint) {
+void Painter::triangles(const Picture& p, const Gpu::Vertex* v, int count, uint32_t tint, bool light) {
     if (!p.texture || count < 3) return;
     count -= count % 3;
     const Rect c = clipped();
     float x0 = v[0].x, x1 = x0, y0 = v[0].y, y1 = y0;
     for (int i = 1; i < count; ++i) { x0 = std::min(x0, v[i].x); x1 = std::max(x1, v[i].x); y0 = std::min(y0, v[i].y); y1 = std::max(y1, v[i].y); }
     if (!(x0 >= c.x && y0 >= c.y && x1 <= c.right() && y1 <= c.bottom())) {
-        for (int i = 0; i < count; i += 3) shape(p.texture, v + i, 3, tint, false);
+        for (int i = 0; i < count; i += 3) shape(p.texture, v + i, 3, tint, light);
         return;
     }
     // Nothing has to be cut, so whole pieces go at once.
     for (int i = 0; i < count; i += 999) {
-        if (p.texture != texture_ || tint != tint_ || light_ || batch_.size() > 3000) flush();
+        if (p.texture != texture_ || tint != tint_ || light != light_ || batch_.size() > 3000) flush();
         texture_ = p.texture;
         tint_ = tint;
-        light_ = false;
+        light_ = light;
         batch_.insert(batch_.end(), v + i, v + std::min(count, i + 999));
     }
 }

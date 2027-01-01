@@ -23,6 +23,7 @@ Choose your own APK file there and download a finished package. The APK is not s
 | [Chimparty / Szymparty](apps/chimparty) | 🧪 | 🧪 | 🧪 | 🧪 |
 | [Melbits World](apps/melbits-world) | 🧪 | 🧪 | 🧪 | 🧪 |
 | [Erica](apps/erica) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [UNO](apps/uno) | 🧪 | 🧪 | 🧪 | 🧪 |
 
 ✅ tested on real hardware with a PS4. 🧪 ready to try: it passes tests with a simulated PS4, but nobody has confirmed a whole game on that device yet.
 
@@ -30,7 +31,7 @@ Choose your own APK file there and download a finished package. The APK is not s
 
 A port asks for the language when it starts for the first time. To change it later, open the Open PlayLink menu: **hold +** (Switch), **START** (Vita) or **MENU** (Steam Deck), or tap the small sign with the language code that is visible outside gameplay. A short press of the button still belongs to the game. The same menu has:
 
-- **Picture**: horizontal or upright, with the left or the right side of the console at the top. Frantics, Chimparty and That's You! start upright; Melbits World, Hidden Agenda and Erica start horizontally. Phones do not have this option.
+- **Picture**: horizontal or upright, with the left or the right side of the console at the top. Frantics, Chimparty and That's You! start upright; Melbits World, Hidden Agenda, Erica and UNO start horizontally. Phones do not have this option.
 - **PS4 IP address**: before connecting, in case the game does not find the console.
 
 Texts that the PS4 sends during the game are in the language set on the PS4.

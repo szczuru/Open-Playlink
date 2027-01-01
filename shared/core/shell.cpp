@@ -41,7 +41,7 @@ static const std::pair<const char*, const char*> kNames[] = {
     {"es-mx", "Español (Latinoamérica)"}, {"es-us", "Español (Latinoamérica)"}, {"es", "Español"}, {"pt-br", "Português (Brasil)"}, {"pt", "Português"},
     {"ca", "Català"}, {"nl", "Nederlands"}, {"da", "Dansk"}, {"sv", "Svenska"}, {"no", "Norsk"}, {"nn", "Norsk"}, {"fi", "Suomi"}, {"cs", "Čeština"},
     {"hu", "Magyar"}, {"hr", "Hrvatski"}, {"ro", "Română"}, {"tr", "Türkçe"}, {"el", "Ελληνικά"}, {"ru", "Русский"}, {"bg", "Български"},
-    {"ja", "Japanese"}, {"ko", "Korean"}, {"zh", "Chinese"}};
+    {"ja", "Japanese"}, {"ko", "Korean"}, {"zh-hant", "Chinese (Traditional)"}, {"zh", "Chinese"}};
 static size_t place(const std::string& code) {
     const std::string l = lower(code);
     const size_t all = std::size(kNames);

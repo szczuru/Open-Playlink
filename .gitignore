@@ -25,6 +25,7 @@ build/
 /apps/chimparty/port/platform/deck/chimparty
 /apps/melbits-world/port/platform/deck/melbits-world
 /apps/erica/port/platform/deck/erica
+/apps/uno/port/platform/deck/uno
 build-*/
 *.map
 /_site/

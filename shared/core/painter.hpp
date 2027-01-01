@@ -56,7 +56,7 @@ public:
     void image(const Picture& p, const Matrix& m, const Rect& to, uint32_t tint = 0xFFFFFFFF, const Rect& from = {0, 0, 1, 1}, bool light = false);
     void fill(const Matrix& m, const Rect& to, uint32_t colour) { image(white(), m, to, colour); }
     // Any triangles in pixels of the screen, three corners each, covered with parts of one picture.
-    void triangles(const Picture& p, const Gpu::Vertex* corners, int count, uint32_t tint = 0xFFFFFFFF);
+    void triangles(const Picture& p, const Gpu::Vertex* corners, int count, uint32_t tint = 0xFFFFFFFF, bool light = false);
     // Corners keep their size: `margin` is left, top, right, bottom as parts of the picture, w and h its size on the screen.
     void box(const Picture& p, const Matrix& m, const Rect& to, const float margin[4], float w, float h, uint32_t tint, bool middle = true);
 

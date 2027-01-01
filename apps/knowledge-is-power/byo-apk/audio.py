@@ -12,7 +12,7 @@ BLOCKS = (256, 2048)
 
 
 class SetupHeaders:
-    """Table entry: u64 data, u32 size, u32 crc, u64 base, u32 offset, u32 length.
+    """Table entry: u64 data, u32 size, u32 crc, u64 base, u32 offset, u32 length (both u64 are u32 in a library of 32 bits).
     With a base header, `data` replaces `length` bytes at `offset` of the base."""
 
     def __init__(self, library):
@@ -31,7 +31,10 @@ class SetupHeaders:
                 raise ValueError("brak nagłówka Vorbis %08x w libunity.so" % crc)
             if p < 12 or p + 20 > len(lib):
                 continue
-            data, size, _, base, off, length = struct.unpack_from("<QIIQII", lib, p - 12)
+            if lib[4] == 1:
+                data, size, _, base, off, length = struct.unpack_from("<6I", lib, p - 8)
+            else:
+                data, size, _, base, off, length = struct.unpack_from("<QIIQII", lib, p - 12)
             if not 16 < size < 65536 or data + size > len(lib) + 65536:
                 continue
             if base:

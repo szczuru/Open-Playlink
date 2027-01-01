@@ -401,12 +401,12 @@ def scene_sprite(screens, at):
     kept[texture] = whole
     if len(kept) > 6:
         del kept[next(iter(kept))]
-    found = packed_sprite(r, whole, rect) if screens.packed else None
+    found = packed_sprite(r, whole, rect, getattr(game, "before2018", False)) if screens.packed else None
     x, y, w, h = rect
     return found or whole.crop((round(x), whole.height - round(y + h), round(x + w), whole.height - round(y))), (ppu, border)
 
 
-def packed_sprite(r, whole, rect):
+def packed_sprite(r, whole, rect, older=False):
     """A sprite out of an atlas of Unity's old packer, None when it has its own texture; `r` stands behind its textures. Others may lie within its rectangle: its mesh says what belongs to it."""
     from PIL import Image, ImageChops, ImageDraw
     for _ in range(r.unpack("i")):                          # the parts of the mesh
@@ -415,13 +415,16 @@ def packed_sprite(r, whole, rect):
     corners = r.unpack("%dH" % (n // 2))
     r.pos -= n
     r.pos += (n + 3) // 4 * 4
+    if older:
+        r.unpack("I")                                       # which channels it has
     count = r.unpack("I")
     channels = [r.unpack("4B") for _ in range(r.unpack("i"))]
     size = r.unpack("i")
     data = r.data[r.pos:r.pos + size]
     r.pos += (size + 3) // 4 * 4
-    n = r.unpack("i")
-    r.pos += 64 * n
+    if not older:
+        n = r.unpack("i")
+        r.pos += 64 * n
     x, y, w, h = r.unpack("4f")
     dx, dy, _, _ = r.unpack("4f")
     how, tx, ox, ty, oy = r.unpack("I4f")

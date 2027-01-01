@@ -45,6 +45,7 @@ PROGRAMS = {
     "chimparty": ("apps/chimparty/port", "", own("chimparty") + ["shared/net"]),
     "melbits-world": ("apps/melbits-world/port", "", own("melbits-world") + ["shared/net"]),
     "erica": ("apps/erica/port", "", own("erica")),
+    "uno": ("apps/uno/port", "", own("uno")),
     "thats-you": ("apps/thats-you/port", "", own("thats-you")),
 }
 

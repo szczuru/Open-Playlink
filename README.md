@@ -23,6 +23,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 | [Chimparty / Szymparty](apps/chimparty) | 🧪 | 🧪 | 🧪 | 🧪 |
 | [Melbits World](apps/melbits-world) | 🧪 | 🧪 | 🧪 | 🧪 |
 | [Erica](apps/erica) | 🧪 | 🧪 | 🧪 | 🧪 |
+| [UNO](apps/uno) | 🧪 | 🧪 | 🧪 | 🧪 |
 
 ✅ sprawdzone na prawdziwym sprzęcie z PS4. 🧪 gotowe do wypróbowania: przechodzi testy z udawaną PS4, ale nikt jeszcze nie potwierdził całej gry na tym urządzeniu.
 
@@ -30,7 +31,7 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 Przy pierwszym uruchomieniu port pyta o język. Później zmienisz go w menu Open PlayLink: **przytrzymaj +** (Switch), **START** (Vita) albo **MENU** (Steam Deck) lub dotknij małego znaku z kodem języka, który widać poza rozgrywką. Krótkie naciśnięcie przycisku nadal należy do gry. W tym samym menu są:
 
-- **Obraz**: poziomo albo pionowo, z lewym lub prawym bokiem konsoli na górze. Frantics, Szymparty i To Jesteś Ty! od razu startują pionowo, a Melbits World, Ukryty Plan i Erica poziomo. Na telefonie tej pozycji nie ma.
+- **Obraz**: poziomo albo pionowo, z lewym lub prawym bokiem konsoli na górze. Frantics, Szymparty i To Jesteś Ty! od razu startują pionowo, a Melbits World, Ukryty Plan, Erica i UNO poziomo. Na telefonie tej pozycji nie ma.
 - **Adres IP PS4**: przed połączeniem, gdy gra nie widzi konsoli.
 
 Teksty, które w trakcie gry przysyła PS4, są w języku ustawionym na PS4.
