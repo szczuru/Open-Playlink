@@ -3,7 +3,7 @@
 
   python kip_assets.py verify  gra.apk
   python kip_assets.py build   gra.apk --program kip.vpk --target vita --out gotowe.vpk
-  python kip_assets.py extract gra.apk --out KATALOG [--target switch|vita|ios] [--nro kip.nro]
+  python kip_assets.py extract gra.apk --out KATALOG [--target switch|vita|ios|deck|n3ds] [--nro kip.nro]
 
 Narzędzie nie zawiera żadnych assetów i nie używa sieci.
 """
@@ -25,11 +25,11 @@ EDITION = editions.KIP          # decades_assets.py chooses the other one
 
 def folder(target):
     """Katalog danych aplikacji względem katalogu wyjściowego: na karcie SD, w ux0: albo w <Documents>."""
-    return {"switch": "switch/", "vita": "data/", "ios": "", "deck": ""}[target] + EDITION.program
+    return {"switch": "switch/", "vita": "data/", "ios": "", "deck": "", "n3ds": "3ds/"}[target] + EDITION.program
 
 
-TARGETS = ("deck", "ios", "switch", "vita")
-CAMERAS = ("vita", "ios")       # these can take a photo, so they need what follows the player's face
+TARGETS = ("deck", "ios", "n3ds", "switch", "vita")
+CAMERAS = ("vita", "ios", "n3ds")       # these can take a photo, so they need what follows the player's face
 
 # Kanał czerwony tekstury pęknięć mówi, przy którym stuknięciu widać daną rysę (cztery poziomy).
 CRACK_LEVELS = (84, 139, 214, 255)
@@ -54,6 +54,13 @@ def check_output(out, root):
 
 def convert(apk_path, target):
     """Yields (relative path, bytes, role) for every asset the port uses."""
+    if target == "n3ds":
+        import n3ds
+        return n3ds.shrink(assets(apk_path, target))
+    return assets(apk_path, target)
+
+
+def assets(apk_path, target):
     import audio
     import layout as scripts
     import props
@@ -159,7 +166,7 @@ def program_with_icon(apk_path, program):
 
 def build(apk_path, target, program, progress=None):
     """The finished package (bytes) with the program and the assets: a ZIP for the
-    SD card of the Switch, a VPK for the Vita, an IPA for iOS or a ZIP for the Steam Deck. Used by the web page."""
+    SD card of the Switch or the New 3DS, a VPK for the Vita, an IPA for iOS or a ZIP for the Steam Deck. Used by the web page."""
     if target not in TARGETS:
         raise ValueError("brak portu na to urządzenie: " + target)
     info = apkverify.verify(apk_path, EDITION)
@@ -171,6 +178,15 @@ def build(apk_path, target, program, progress=None):
         if progress:
             progress(len(entries))
     manifest = manifest_of(entries, target, info)
+    if target == "n3ds":
+        import n3ds
+        with zipfile.ZipFile(apk_path) as z:
+            program = n3ds.with_artwork(program, z.read(EDITION.icon), EDITION.titles_3ds)
+        out, root = io.BytesIO(), folder(target)
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
+            z.writestr("%s/%s.3dsx" % (root, EDITION.program), program)
+            z.writestr(root + "/assets.pak", n3ds.archive([(rel, data) for rel, data, _ in entries] + [("manifest.json", manifest)]))
+        return out.getvalue()
     if target != "switch":
         import deck
         import ipa
@@ -248,7 +264,7 @@ def main():
     b = sub.add_parser("build", help="złóż gotową paczkę: program, ikona i assety w jednym pliku")
     b.add_argument("apk")
     b.add_argument("--program", required=True, help="zbudowany program z port/platform/")
-    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch) lub dla Steam Decka, VPK (Vita) albo IPA (iOS)")
+    b.add_argument("--out", required=True, help="plik wynikowy: ZIP na kartę SD (Switch, New 3DS) lub dla Steam Decka, VPK (Vita) albo IPA (iOS)")
     b.add_argument("--target", choices=sorted(TARGETS), default="switch")
     args = ap.parse_args()
     try:

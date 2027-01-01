@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test pakowania na Switcha, Vitę, iOS i Steam Decka, bez APK: python test_package.py [plik.nro]"""
+"""Test pakowania na Switcha, Vitę, iOS, Steam Decka i New 3DS, bez APK: python test_package.py [plik.nro]"""
 import io
 import struct
 import sys
@@ -10,6 +10,7 @@ from PIL import Image
 import deck
 import editions
 import ipa
+import n3ds
 import nro
 import vpk
 
@@ -105,6 +106,38 @@ def main():
     except ValueError:
         pass
     print("paczka na Steam Decka: OK")
+
+    smdh = b"SMDH" + b"\0" * (n3ds.SMDH_SIZE - 4)
+    program = struct.pack("<4s2H4I", b"3DSX", 0x2C, 8, 0, 0, 0, 0).ljust(0x20, b"\0") + struct.pack("<3I", 0x30, n3ds.SMDH_SIZE, 0) + b"CODE" + smdh + b"END"
+    made = n3ds.with_artwork(program, png.getvalue(), editions.KIP.titles_3ds)
+    assert len(made) == len(program) and made[:0x30] == program[:0x30] and made[-3:] == b"END"
+    assert made[0x30 + 8 + 0x200 * 3:].startswith("Wissen ist Macht\0".encode("utf-16-le")) and made[0x30 + 8:0x30 + 0x208] == b"\0" * 0x200
+    assert any(made[0x30 + 0x2040:0x30 + 0x24C0]) and any(made[0x30 + 0x24C0:0x30 + 0x36C0])
+    try:
+        n3ds.with_artwork(png_zip(), png.getvalue(), {})
+        raise AssertionError("przyjęto plik, który nie jest programem")
+    except ValueError:
+        pass
+    files = [("tex/b.png", b"bb"), ("a.txt", b"a"), ("tex/ą.png", b"")]
+    pak, at, names = n3ds.archive(files), 8, []
+    assert pak[:4] == b"PLPK" and struct.unpack_from("<I", pak, 4)[0] == 3
+    for _ in files:
+        start, size = struct.unpack_from("<2I", pak, at)
+        end = pak.index(b"\0", at + 8)
+        names.append(pak[at + 8:end])
+        assert pak[start:start + size] == dict(files)[names[-1].decode()]
+        at = end + 1
+    assert names == sorted(names)
+    sheet = Image.new("RGBA", (200, 120), (10, 200, 30, 255))
+    whole = {"x": 0, "y": 0, "w": 160, "h": 100, "bl": 22, "br": 22, "bt": 10, "bb": 10, "pl": 0, "pr": 0, "pt": 0, "pb": 0}
+    out = io.BytesIO()
+    sheet.save(out, "PNG")
+    small, rects = n3ds.atlas(out.getvalue(), {"big": whole, "dot": dict(whole, x=170, w=20, h=20, bl=0, br=0, bt=0, bb=0)})
+    x, y, w, h, left, right, top, bottom = rects["big"]["t"]
+    assert (w, h) == (left + right + 29, top + bottom + 20) and left == right == 6 and rects["big"]["w"] == 160
+    assert rects["dot"]["t"][2:4] == [20, 20]           # small ones stay as they are
+    assert Image.open(io.BytesIO(small)).crop((x, y, x + w, y + h)).getcolors() == [(w * h, (10, 200, 30, 255))]
+    print("paczka na New 3DS: OK")
 
 
 if __name__ == "__main__":

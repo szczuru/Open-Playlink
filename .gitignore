@@ -14,6 +14,8 @@ build/
 *.elf
 *.vpk
 *.ipa
+*.3dsx
+*.smdh
 /apps/knowledge-is-power/port/platform/deck/kip
 /apps/knowledge-is-power/port/platform/deck/decades
 /apps/hidden-agenda/port/platform/deck/hidden-agenda

@@ -22,7 +22,7 @@ void Pointer::touch(Ui& ui, const Touches& now) {
 void Pointer::cursor(Ui& ui, float dx, float dy, float dt, bool pressed, bool held, bool released) {
     const bool moved = dx != 0 || dy != 0;
     if (moved || pressed) visible_ = true;
-    x_ = std::clamp(x_ + dx * 1700 * dt, 0.f, 1919.f);
+    x_ = std::clamp(x_ + dx * 1700 * dt, 0.f, width_ - 1);
     y_ = std::clamp(y_ + dy * 1700 * dt, 0.f, 1079.f);
     if (pressed) ui.down(kPadFinger, x_, y_);
     else if (moved && held) ui.move(kPadFinger, x_, y_);
@@ -100,13 +100,14 @@ static std::unique_ptr<SoftCanvas> makeCanvas(Assets& assets, const App::Platfor
 }
 
 App::App(const Platform& platform)
-    : platform_(prepared(platform)), files_(platform_.assets), assets(files_),
+    : platform_(prepared(platform)), folder_(platform_.assets), files_(platform_.files ? *platform_.files : folder_), assets(files_),
       canvas_(makeCanvas(loaded(assets, setting(kLanguageFile, 8, kLetters).empty() ? platform_.language : setting(kLanguageFile, 8, kLetters)), platform_)),
       canvas(*canvas_),
       mixer(assets), link(sender_, receiver_), client(link, device()), discovery(search_), ui(client, assets, discovery, *this),
       photos(platform_.camera, client, ui, canvas, files_),
       started_(platform_.seconds()), batchStart_(started_) {
     canvas.parallel = platform_.parallel;
+    if (platform_.lower) pointer.area((float)Ui::kBottomWidth);
     canvas.loadFonts();
 
     // Message names and sizes only: no player names, ids or addresses.
@@ -156,7 +157,8 @@ void App::preload() {
         const std::vector<Json>& files = list["files"].items();
         for (size_t i = 0; i < files.size(); ++i) {
             const std::string path = files[i]["path"].asString();
-            if (path.compare(0, 4, "tex/") == 0 && path.compare(0, 9, "tex/logo_") != 0 && path.compare(0, 11, "tex/filter_") != 0) pictures.push_back(path);
+            if (path.compare(0, 4, "tex/") == 0 && path.compare(0, 9, "tex/logo_") != 0 && path.compare(0, 11, "tex/filter_") != 0
+                && path.compare(0, 7, "tex/ar_") != 0) pictures.push_back(path);
             if (path.compare(0, 4, "snd/") == 0 && path.rfind('_') > 4 && path.rfind('_') != std::string::npos) sounds.insert(path.substr(4, path.rfind('_') - 4));
         }
     }
@@ -172,6 +174,27 @@ void App::draw(uint32_t* pixels, int stride) {
     ui.draw(canvas);
     pointer.draw(canvas);
     canvas.finish();
+    measure(start);
+}
+
+void App::drawBoth(bool upper) {
+    const double start = platform_.seconds();
+    if (upper) {
+        canvas.trim();
+        platform_.gpu->screen(0);
+        canvas.view(platform_.width);
+        ui.drawTop(canvas);
+        canvas.finish();
+    } else canvas.resume();
+    platform_.gpu->screen(1);
+    canvas.view(platform_.lower);
+    ui.drawBottom(canvas);
+    pointer.draw(canvas);
+    canvas.finish();
+    measure(start);
+}
+
+void App::measure(double start) {
     const double took = (platform_.seconds() - start) * 1000;
     if (client.state().screen != shown_) {
         shown_ = client.state().screen;

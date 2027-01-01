@@ -32,6 +32,8 @@ jobs:
           build() { g++ -std=c++17 -O2 -D$1 tests/$2.cpp core/*.cpp platform/common/{soft_canvas,gpu_canvas,mixer,photo,face,props}.cpp -pthread -o /tmp/$2; }
           build KIP_FIRST screens
           build KIP_DECADES screens_decades
+          build KIP_FIRST screens_dual          # two screens; it needs the assets to run
+          g++ -std=c++17 -O1 -Wall -Wextra -DKIP_FIRST tests/fake_console.cpp core/*.cpp -pthread -o /tmp/fake_console
           for program in screens screens_decades; do
             /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl
             /tmp/$program /tmp/empty/ /tmp/shots "$(fc-match -f '%{file}' 'DejaVu Sans')" pl vita-gpu
@@ -166,6 +168,18 @@ jobs:
           path: apps/*/port/platform/vita/*.vpk
           if-no-files-found: error
 
+  n3ds:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -C apps/knowledge-is-power/port/platform/n3ds -j4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: n3ds
+          path: apps/*/port/platform/n3ds/*.3dsx
+          if-no-files-found: error
+
   # An older Linux on purpose: the program then also runs on newer ones, like SteamOS.
   deck:
     runs-on: ubuntu-latest
@@ -293,7 +307,7 @@ jobs:
 
   # At once, with the programs for iOS that there are already...
   publish:
-    needs: [test, switch, vita, deck, ios-plan]
+    needs: [test, switch, vita, n3ds, deck, ios-plan]
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
     permissions:
       contents: read

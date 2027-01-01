@@ -22,33 +22,30 @@ PhotoFilter::PhotoFilter(SoftCanvas& canvas, const std::string& avatar) {
     auto* colours = canvas.picture("tex/filter_" + avatar + ".png", w, h);
     if (!colours || w != 1024 || h != 32) return;
     table_ = *colours;
-    std::vector<float> over((size_t)n * n * 4);
-    auto lay = [&](int x, int y, float r, float g, float b, float a) {
-        float* o = &over[((size_t)y * n + x) * 4];
+    std::vector<float> over((size_t)n * 4);         // one row
+    auto lay = [&](int x, float r, float g, float b, float a) {
+        float* o = &over[(size_t)x * 4];
         const float c[4] = {r * a, g * a, b * a, a};
         for (int i = 0; i < 4; ++i) o[i] = o[i] * (1 - a) + c[i];
     };
-    for (const Rim& rim : kRims) {
-        if (avatar != rim.avatar) continue;
-        auto* mask = canvas.picture("tex/filter_rim.png", w, h);
-        if (!mask) break;
-        for (int y = 0; y < n; ++y)
-            for (int x = 0; x < n; ++x) {
-                const float u = (x + 0.5f) / n, v = (y + 0.5f) / n, dx = 2 * u - 1, dy = 2 * v - 1;
-                const float hole = ((*mask)[(size_t)(int)(v * h) * w + (int)(u * w)] >> 24) / 255.f;
-                lay(x, y, rim.r, rim.g, rim.b, std::clamp((dx * dx + dy * dy) * rim.intensity * (1 - hole) * rim.a, 0.f, 1.f));
-            }
-    }
-    if (avatar == "mountaineer")
-        if (auto* snow = canvas.picture("tex/filter_snow.png", w, h))       // lies over the lower half
-            for (int y = n / 2; y < n; ++y)
-                for (int x = 0; x < n; ++x) {
-                    const uint32_t p = (*snow)[(size_t)((y - n / 2) * h / (n - n / 2)) * w + x * w / n];
-                    lay(x, y, (p & 255) / 255.f, (p >> 8 & 255) / 255.f, (p >> 16 & 255) / 255.f, (p >> 24) / 255.f);
-                }
+    const Rim* rim = std::find_if(std::begin(kRims), std::end(kRims), [&](const Rim& r) { return avatar == r.avatar; });
+    auto* mask = rim == std::end(kRims) ? nullptr : canvas.picture("tex/filter_rim.png", w, h);
+    int sw = 0, sh = 0;
+    auto* snow = avatar == "mountaineer" ? canvas.picture("tex/filter_snow.png", sw, sh) : nullptr;      // lies over the lower half
     over_.resize((size_t)n * n);
-    for (size_t i = 0; i < over_.size(); ++i)
-        for (int k = 0; k < 4; ++k) over_[i] |= (uint32_t)(over[i * 4 + k] * 255 + 0.5f) << 8 * k;
+    for (int y = 0; y < n; ++y) {
+        std::fill(over.begin(), over.end(), 0.f);
+        for (int x = 0; x < n && mask; ++x) {
+            const float u = (x + 0.5f) / n, v = (y + 0.5f) / n, dx = 2 * u - 1, dy = 2 * v - 1;
+            const float hole = ((*mask)[(size_t)(int)(v * h) * w + (int)(u * w)] >> 24) / 255.f;
+            lay(x, rim->r, rim->g, rim->b, std::clamp((dx * dx + dy * dy) * rim->intensity * (1 - hole) * rim->a, 0.f, 1.f));
+        }
+        for (int x = 0; x < n && snow && y >= n / 2; ++x) {
+            const uint32_t p = (*snow)[(size_t)((y - n / 2) * sh / (n - n / 2)) * sw + x * sw / n];
+            lay(x, (p & 255) / 255.f, (p >> 8 & 255) / 255.f, (p >> 16 & 255) / 255.f, (p >> 24) / 255.f);
+        }
+        for (int i = 0; i < n * 4; ++i) over_[(size_t)y * n + i / 4] |= (uint32_t)(over[i] * 255 + 0.5f) << 8 * (i & 3);
+    }
 }
 
 void PhotoFilter::apply(std::vector<uint32_t>& px, int n) const {
@@ -66,7 +63,7 @@ void PhotoFilter::apply(std::vector<uint32_t>& px, int n) const {
         uint32_t gg = ((c0 >> 8 & 255) * k0 + (c1 >> 8 & 255) * k1 + (c2 >> 8 & 255) * k2 + (c3 >> 8 & 255) * k3) >> 8;
         rb = (rb * keep >> 8 & 0xFF00FF) + (o & 0xFF00FF);
         gg = (gg * keep >> 8) + (o >> 8 & 255);
-        px[i] = 0xFF000000u | std::min(255u, rb >> 16) << 16 | std::min(255u, gg) << 8 | std::min(255u, rb & 0xFFFF);
+        px[i] = 0xFF000000u | std::min<uint32_t>(255, rb >> 16) << 16 | std::min<uint32_t>(255, gg) << 8 | std::min<uint32_t>(255, rb & 0xFFFF);
     }
 }
 

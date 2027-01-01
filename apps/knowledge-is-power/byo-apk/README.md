@@ -14,7 +14,7 @@ python kip_assets.py verify  gra.apk
 python kip_assets.py extract gra.apk --out KATALOG --target switch --nro kip.nro
 ```
 
-Gotową paczkę w jednym pliku (ZIP na Switcha, VPK na Vitę, IPA na iOS) składa `build`:
+Gotową paczkę w jednym pliku (ZIP na Switcha, New 3DS i Steam Decka, VPK na Vitę, IPA na iOS) składa `build`:
 
 ```
 python kip_assets.py build gra.apk --target vita --program kip.vpk --out gotowe.vpk
@@ -27,6 +27,9 @@ python kip_assets.py build gra.apk --target vita --program kip.vpk --out gotowe.
 | `switch` (domyślnie) | `switch/kip/` | główny katalog karty SD |
 | `vita` | `data/kip/` | `ux0:` |
 | `ios` | `kip/` | katalog Documents aplikacji |
+| `n3ds` | `3ds/kip/` | tylko do podglądu; konsola czyta jeden plik `assets.pak`, który składa `build` |
+
+Na New 3DS `n3ds.py` zmniejsza atlasy czterokrotnie, a resztę grafik do rozmiaru, w jakim widać je na ekranach 400×240 i 320×240, i wstawia do programu ikonę oraz nazwy z APK.
 
 `--out` może od razu wskazywać kartę SD.
 

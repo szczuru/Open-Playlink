@@ -68,7 +68,7 @@ SoftCanvas::Image SoftCanvas::open(const std::string& name) const {
     // Mask atlas: green marks the part to be tinted, red its highlights, black stays black.
     if (name.find("TintMask") != std::string::npos)
         for (uint32_t& p : im.px) {
-            unsigned v = std::min(255u, (p >> 8 & 255) * 3 / 4 + (p & 255) / 4);
+            unsigned v = std::min<uint32_t>(255, (p >> 8 & 255) * 3 / 4 + (p & 255) / 4);
             p = (p & 0xFF000000u) | v << 16 | v << 8 | v;
         }
     return im;
@@ -110,8 +110,16 @@ void SoftCanvas::preload() {
 void SoftCanvas::preload(const std::vector<std::string>& more) {
     preload();
     std::vector<Image> made(more.size());
-    std::atomic<size_t> next{0};
-    auto work = [&](int) { for (size_t i; (i = next.fetch_add(1)) < more.size();) if (!images_.count(more[i])) made[i] = open(more[i]); };
+    size_t loaded = 0;
+    for (auto& i : images_) loaded += i.second.px.size() * 4;
+    std::atomic<size_t> next{0}, total{loaded};
+    auto work = [&](int) {
+        for (size_t i; total <= imageBudget && (i = next.fetch_add(1)) < more.size();) {
+            if (images_.count(more[i])) continue;
+            Image im = open(more[i]);
+            if ((total += im.px.size() * 4) <= imageBudget) made[i] = std::move(im);      // the others come when they are needed
+        }
+    };
     if (parallel) parallel(3, work); else work(0);
     for (size_t i = 0; i < more.size(); ++i) {
         if (!made[i].w) continue;
@@ -358,15 +366,15 @@ bool SoftCanvas::place(const std::string& name, const Quad& q, Colour tint, cons
 bool SoftCanvas::sprite(const char* name, Rect r, Colour tint) {
     const Sprite* s = assets_.sprite(name);
     const Image* im = s ? load(assets_.atlases()[s->atlas]) : nullptr;
-    if (!im || s->x + s->w > im->w || s->y + s->h > im->h) return false;
+    if (!im || s->x + s->tw > im->w || s->y + s->th > im->h) return false;
     if (!(s->bl | s->br | s->bt | s->bb)) {
         float kx = r.w / (s->w + s->pl + s->pr), ky = r.h / (s->h + s->pt + s->pb);
-        blit(*im, (float)s->x, (float)s->y, (float)s->w, (float)s->h, {r.x + s->pl * kx, r.y + s->pt * ky, s->w * kx, s->h * ky}, tint);
+        blit(*im, (float)s->x, (float)s->y, (float)s->tw, (float)s->th, {r.x + s->pl * kx, r.y + s->pt * ky, s->w * kx, s->h * ky}, tint);
         return true;
     }
     // Below its natural size the whole sprite shrinks, so that its middle part stays visible.
     float k = std::min({1.f, std::max(r.w / s->w, 1e-3f), std::max(r.h / s->h, 1e-3f)});
-    float sx[4] = {0, (float)s->bl, (float)(s->w - s->br), (float)s->w}, sy[4] = {0, (float)s->bt, (float)(s->h - s->bb), (float)s->h};
+    float sx[4] = {0, (float)s->tl, (float)(s->tw - s->tr), (float)s->tw}, sy[4] = {0, (float)s->tt, (float)(s->th - s->tb), (float)s->th};
     float dx[4] = {0, s->bl * k, r.w - s->br * k, r.w}, dy[4] = {0, s->bt * k, r.h - s->bb * k, r.h};
     for (int j = 0; j < 3; ++j)
         for (int i = 0; i < 3; ++i) {
@@ -479,6 +487,31 @@ void SoftCanvas::addFallbackFont(const uint8_t* data, size_t size) {
     if (addFace(f, data, size)) fallback_.push_back(std::move(f));
 }
 
+bool SoftCanvas::systemLetter(unsigned cp, int px, Glyph& out) const {
+    SystemGlyph s;
+    if (!systemGlyph || !systemGlyph(cp, s) || s.w <= 0 || s.h <= 0) return false;
+    const float k = px / s.line;
+    out.advance = s.advance * k;
+    out.x = (int)std::floor(s.left * k);
+    out.y = (int)std::lround(s.top * k);
+    out.w = std::max(1, (int)std::ceil(s.w * k));
+    out.h = std::max(1, (int)std::ceil(s.h * k));
+    out.a.resize((size_t)out.w * out.h);
+    constexpr int kTaps = 3;
+    for (int y = 0; y < out.h; ++y)
+        for (int x = 0; x < out.w; ++x) {
+            float sum = 0;
+            for (int t = 0; t < kTaps * kTaps; ++t) {
+                const float u = std::clamp((x + (t % kTaps + 0.5f) / kTaps) / k - 0.5f, 0.f, s.w - 1.f), v = std::clamp((y + (t / kTaps + 0.5f) / kTaps) / k - 0.5f, 0.f, s.h - 1.f);
+                const int a = (int)u, b = (int)v, a1 = std::min(a + 1, s.w - 1), b1 = std::min(b + 1, s.h - 1);
+                const float p = u - a, q = v - b;
+                sum += (s.a[b * s.w + a] * (1 - p) + s.a[b * s.w + a1] * p) * (1 - q) + (s.a[b1 * s.w + a] * (1 - p) + s.a[b1 * s.w + a1] * p) * q;
+            }
+            out.a[(size_t)y * out.w + x] = (uint8_t)(sum / (kTaps * kTaps) + 0.5f);
+        }
+    return true;
+}
+
 const SoftCanvas::Glyph& SoftCanvas::glyph(Font f, int px, unsigned cp, bool em) {
     uint64_t key = (uint64_t)em << 41 | (uint64_t)f << 40 | (uint64_t)px << 24 | cp;
     auto it = glyphs_.find(key);
@@ -493,7 +526,8 @@ const SoftCanvas::Glyph& SoftCanvas::glyph(Font f, int px, unsigned cp, bool em)
             index = stbtt_FindGlyphIndex(b.info.get(), (int)cp);
             if (index || !info) info = b.info.get();
         }
-        if (info) {
+        if (!index && cp > 32 && systemLetter(cp, px, g)) {}
+        else if (info) {
             float k = em ? stbtt_ScaleForMappingEmToPixels(info, (float)px) : stbtt_ScaleForPixelHeight(info, (float)px);
             int adv, lsb, x0, y0, x1, y1;
             stbtt_GetGlyphHMetrics(info, index, &adv, &lsb);
@@ -717,7 +751,7 @@ void SoftCanvas::rasterise(const Widget& w, const Affine& m, Colour t, Stamp& s)
         size_t colon = w.picture.find(':');
         sp = assets_.sprite(w.picture.substr(colon == std::string::npos ? 0 : colon + 1));
         im = sp ? load(assets_.atlases()[sp->atlas]) : nullptr;
-        if (!im || sp->x + sp->w > im->w || sp->y + sp->h > im->h) return;
+        if (!im || sp->x + sp->tw > im->w || sp->y + sp->th > im->h) return;
         glitter = w.picture.compare(0, 14, "GUIKipGlitter:") == 0;
     } else if (w.material.kind == Material::Plain || glitter) {
         if (!w.picture.empty()) {
@@ -733,7 +767,7 @@ void SoftCanvas::rasterise(const Widget& w, const Affine& m, Colour t, Stamp& s)
     // Pictures drawn much smaller than they are get averaged over the pixel.
     float srcW = sp ? sp->w + sp->pl + sp->pr : im ? im->w : w.w, srcH = sp ? sp->h + sp->pt + sp->pb : im ? im->h : w.h;
     const bool sliced = sp && (w.type == Widget::Sliced || w.type == Widget::RoundedSliced || w.type == Widget::Advanced) && (sp->bl | sp->br | sp->bt | sp->bb);
-    const float shrink = im && !sliced && w.type != Widget::Tiled ? std::max(srcW / (w.w * unit), srcH / (w.h * unitY)) : 1;
+    const float shrink = im && !sliced && w.type != Widget::Tiled ? std::max(srcW * (sp ? sp->kx : 1) / (w.w * unit), srcH * (sp ? sp->ky : 1) / (w.h * unitY)) : 1;
     const bool cut = w.type == Widget::Rounded || w.type == Widget::RoundedSliced || w.type == Widget::Ring || (m.b != 0 && m.a != 0 && w.kind == Widget::Sprite);
     const int taps = std::clamp((int)std::ceil(std::max(shrink - 0.35f, cut ? 2.f : 1.f)), 1, 4);
     rows(s.h, s.w, [&](int from, int to) { for (int y = from; y < to; ++y)
@@ -790,8 +824,8 @@ void SoftCanvas::rasterise(const Widget& w, const Affine& m, Colour t, Stamp& s)
                             if (px < 0 || py < 0 || px > sp->w || py > sp->h) continue;
                         }
                         // Stay inside the sprite, its neighbours in the atlas must not bleed in.
-                        px = sp->x + std::clamp(px, 0.5f, std::max(0.5f, sp->w - 0.5f));
-                        py = sp->y + std::clamp(py, 0.5f, std::max(0.5f, sp->h - 0.5f));
+                        px = sp->x + std::clamp(px * sp->kx, 0.5f, std::max(0.5f, sp->tw - 0.5f));
+                        py = sp->y + std::clamp(py * sp->ky, 0.5f, std::max(0.5f, sp->th - 0.5f));
                         sample(im->px.data(), im->w, im->h, px, py, c);
                     } else sample(im->px.data(), im->w, im->h, u * im->w, v * im->h, c);
                     for (int i = 0; i < 4; ++i) c[i] /= 255;
@@ -948,7 +982,7 @@ void SoftCanvas::rasteriseLabel(const Widget& w, const Affine& m, Colour t, Stam
                 int fx = i - flat.x, fy = j - flat.y;
                 if (fx < 0 || fy < 0 || fx >= flat.w || fy >= flat.h) continue;
                 float u = std::clamp((i + 0.5f - h.x) / h.w, 0.f, 1.f), v = std::clamp((j + 0.5f - h.y) / h.h, 0.f, 1.f), c[4] = {26, 20, 30, 0};
-                if (im) sample(im->px.data(), im->w, im->h, hole->x + u * hole->w, hole->y + v * hole->h, c);
+                if (im) sample(im->px.data(), im->w, im->h, hole->x + u * hole->tw, hole->y + v * hole->th, c);
                 else if (std::hypot(u - 0.5f, v - 0.5f) < 0.5f) c[3] = 204;
                 for (float& q : c) q /= 255;
                 if (c[3] > 0) flat.px[(size_t)fy * flat.w + fx] = pack(c);
@@ -1046,8 +1080,8 @@ void SoftCanvas::widget(const Widget& w, const Affine& m, Colour t) {
                 uint32_t p = row[x], d = to[x];
                 unsigned a = (p >> 24) * alpha / 255;
                 if (!a) continue;
-                unsigned cr = std::min(255u, (d & 255) + (p & 255) * a / 255), cg = std::min(255u, (d >> 8 & 255) + (p >> 8 & 255) * a / 255);
-                unsigned cb = std::min(255u, (d >> 16 & 255) + (p >> 16 & 255) * a / 255);
+                unsigned cr = std::min<uint32_t>(255, (d & 255) + (p & 255) * a / 255), cg = std::min<uint32_t>(255, (d >> 8 & 255) + (p >> 8 & 255) * a / 255);
+                unsigned cb = std::min<uint32_t>(255, (d >> 16 & 255) + (p >> 16 & 255) * a / 255);
                 to[x] = 0xFF000000u | cb << 16 | cg << 8 | cr;
             }
             continue;

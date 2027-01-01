@@ -31,6 +31,12 @@
       "runtime": "port/platform/deck/kip",
       "output": "zip",
       "status": "untested"
+    },
+    "n3ds": {
+      "runtime": "port/platform/n3ds/kip.3dsx",
+      "output": "zip",
+      "steps": 232,
+      "status": "untested"
     }
   }
 }

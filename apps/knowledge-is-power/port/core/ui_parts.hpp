@@ -10,6 +10,9 @@
 
 namespace kip {
 
+// On a device with two screens the answering area fills the whole lower one, which is 1440 units of the canvas wide.
+constexpr float kDualX = 1440 / 1920.f, kDualY = 1080 / (1080 - rules::kTopBar);
+
 inline Colour mix(Colour a, Colour b, float t) {
     return {a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t};
 }

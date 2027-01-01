@@ -12,7 +12,13 @@ struct IFiles {
     virtual bool read(const std::string& path, wire::Bytes& out) = 0;      // relative to the asset root
 };
 
-struct Sprite { int atlas, x, y, w, h, bl, br, bt, bb, pl, pr, pt, pb; };
+// Sizes, borders and padding in units of the original. The atlas may hold a smaller picture: its texels have their own
+// numbers, t..., and `k` says how many of them a unit has.
+struct Sprite {
+    int atlas, x, y, w, h, bl, br, bt, bb, pl, pr, pt, pb;
+    int tw, th, tl, tr, tt, tb;
+    float kx, ky;
+};
 
 class Assets {
 public:

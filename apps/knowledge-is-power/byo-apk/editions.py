@@ -59,6 +59,8 @@ class Kip(Edition):
     # The name of the app where it was translated, by the number of the system language of the Vita. The rest use the English one.
     titles = {3: "Saber es Poder", 4: "Wissen ist Macht", 5: "Sapere è Potere", 7: "Saber é Poder", 8: "Знание - сила",
               16: "Wiedza to Potęga", 17: "Conhecimento é Poder"}
+    # The same for the New 3DS, whose languages have other numbers and do not include Polish.
+    titles_3ds = {3: "Wissen ist Macht", 4: "Sapere è Potere", 5: "Saber es Poder", 9: "Saber é Poder", 10: "Знание - сила"}
     avatars = ["cowgirl", "hotdog", "mountaineer", "princess", "scientist", "skulllady", "spaceman", "wizard"]
     doors = 10
     screens = dict(SCREENS, guess=("Screens", "20 "), frame=("Overlays", "16 "))

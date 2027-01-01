@@ -8,5 +8,6 @@ namespace kip {
 constexpr const char* kSwitchRoot = "sdmc:/switch/" KIP_DATA "/";
 constexpr const char* kVitaRoot = "ux0:data/" KIP_DATA "/";
 constexpr const char* kVitaPackageRoot = "app0:" KIP_DATA "/";      // assets inside the VPK, as the web page packs them
+constexpr const char* kN3dsRoot = "sdmc:/3ds/" KIP_DATA "/";
 
 } // namespace kip

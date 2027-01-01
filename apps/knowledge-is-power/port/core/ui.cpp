@@ -50,9 +50,11 @@ void Ui::down(int finger, float x, float y) {
     if (s.screen == Screen::Trivia && (r ? r->kind == AnswerButton || r->kind == ZipHead : !menu_ && !s.paused && !s.popup.open && !s.factOpen)) {
         // Gloop catches every finger that lands on it. Next to a clean answer only the small splats do.
         bool clean = r && r->index < (int)s.trivia.paint.size() && s.trivia.paint[r->index] == 0;
-        if (client_.onPaint(x, y, clean)) {
+        float px = x, py = y;
+        playArea(px, py);
+        if (client_.onPaint(px, py, clean)) {
             fingers_[finger] = {Wipe, 0, {}, x, y, x, y, x};
-            client_.wipePaint(x, y, x, y);
+            client_.wipePaint(px, py, px, py);
             return;
         }
     }
@@ -85,6 +87,8 @@ void Ui::move(int finger, float x, float y) {
     if (it == fingers_.end()) return;
     Finger& f = it->second;
     const float px = f.x, py = f.y;
+    float gx = x, gy = y;
+    playArea(gx, gy);
     f.x = x;
     f.y = y;
     if (f.kind == Slider) {
@@ -103,11 +107,15 @@ void Ui::move(int finger, float x, float y) {
     if (f.kind == Prism) prism_ = prismFrom_ + (x - f.x0) / kUnit / kPrismDepth * 57.29578f;      // the side in front follows the finger
     if (f.kind == Character && std::hypot(x - f.x0, y - f.y0) > 30) f.kind = Wheel;
     if (f.kind == Wheel) wheel_ = std::clamp(wheel_ + (py - y) / kUnit / 1610 * 57.29578f, -15.6f, 15.6f);
-    if (f.kind == AnswerButton && !f.r.has(x, y) && client_.onPaint(x, y, false)) {
+    if (f.kind == AnswerButton && !f.r.has(x, y) && client_.onPaint(gx, gy, false)) {
         client_.cancelAnswer();     // it left the answer to wipe, so it does not answer any more
         f.kind = Wipe;
     }
-    if (f.kind == Wipe) client_.wipePaint(px, py, x, y);
+    if (f.kind == Wipe) {
+        float fx = px, fy = py;
+        playArea(fx, fy);
+        client_.wipePaint(fx, fy, gx, gy);
+    }
 }
 
 void Ui::up(int finger, float x, float y) {
@@ -126,7 +134,7 @@ void Ui::up(int finger, float x, float y) {
         const float dx = x - f.x0;
         const bool thrown = std::fabs(f.speed) > 1500 && std::fabs(dx) > 60 && (f.speed > 0) == (dx > 0);
         sortX_ = sortFrom_ = dx / kUnit;
-        if (std::fabs(dx) >= kSortSwipe || thrown) {
+        if (std::fabs(dx) >= kSortSwipe * (dual_ ? kDualX : 1) || thrown) {
             const int before = client_.state().sorting.current;
             client_.dropSort(dx < 0);
             if (client_.state().sorting.current != before) { sortDone_ = now_; sortX_ = 0; }
@@ -243,6 +251,12 @@ void Ui::entered(const std::string& text) {
 }
 
 // --- time -------------------------------------------------------------------
+
+void Ui::playArea(float& x, float& y) const {
+    if (!dual_) return;
+    x /= kDualX;
+    y = y / kDualY + rules::kTopBar;
+}
 
 void Ui::setupBombs() {
     static const float start[13][2] = {{-1, 1}, {0, .75f}, {1, 1}, {.75f, 0}, {1, -1}, {0, -.75f}, {-1, -1}, {-.75f, 0},
@@ -453,16 +467,21 @@ void Ui::drawIce(ICanvas& c, int i, Rect r, const std::function<void(Colour ink,
 
 void Ui::drawPaint(ICanvas& c) {
     const auto& q = client_.state().trivia;
+    auto corners = [&](const PaintPiece& p) {
+        Quad a = p.corners();
+        if (dual_) a = {a.x * kDualX, (a.y - rules::kTopBar) * kDualY, a.ux * kDualX, a.uy * kDualY, a.vx * kDualX, a.vy * kDualY};
+        return a;
+    };
     for (int l = 0; l < q.paintLayers && l < 16; ++l) {
         const PaintLayout& a = kPaintLayoutTable[q.paintLayout[l % rules::kPaintLayouts]];
         for (int i = 0; i < (int)q.paint.size() && i < 4; ++i)
             if (l < q.paint[i] && l >= q.paint[i] - 3)      // deeper layers are hidden anyway
-                c.place(std::string("tex/") + a.answers[i].picture + ".png", a.answers[i].corners(), a.colour, l == q.paint[i] - 1 ? &q.wipe[i] : nullptr);
+                c.place(std::string("tex/") + a.answers[i].picture + ".png", corners(a.answers[i]), a.colour, l == q.paint[i] - 1 ? &q.wipe[i] : nullptr);
         for (auto& b : q.bits) {
             if (b.layer != l || !b.visible) continue;
             const PaintPiece& p = a.bits[b.index];
             const std::string face = p.face && l < (int)q.paintFaces.size() ? q.paintFaces[l] : "";
-            c.place(std::string("tex/") + p.picture + ".png", p.corners(), a.colour, &b.wipe, face.empty() ? "" : "player:" + face);
+            c.place(std::string("tex/") + p.picture + ".png", corners(p), a.colour, &b.wipe, face.empty() ? "" : "player:" + face);
         }
     }
 }
@@ -511,6 +530,7 @@ void Ui::drawBombs(ICanvas& c) {
     float size = 2 * rules::kBombRadius * kUnit * (rules::kBombThrobMin + (rules::kBombThrobMax - rules::kBombThrobMin) * throb);
     for (int i = 0; i < (int)bombs_.size() && i < (int)q.bombOwner.size(); ++i) {
         float x = kAnswerArea.x + kAnswerArea.w / 2 + bombs_[i].x * kUnit, y = kAnswerArea.y + kAnswerArea.h / 2 - bombs_[i].y * kUnit;
+        if (dual_) { x *= kDualX; y = (y - rules::kTopBar) * kDualY; }
         Colour tint = bombColours[q.bombOwner[i] % 5];
         bool blown = q.bombBlockUntil[i] > 0;
         if (blown && s.clock.elapsed >= q.bombBlockUntil[i]) continue;

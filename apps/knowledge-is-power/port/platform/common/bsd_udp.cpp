@@ -25,6 +25,10 @@ bool BsdUdp::open(int port) {
     int on = 1;
     setsockopt(fd_, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
     setsockopt(fd_, SOL_SOCKET, SO_BROADCAST, &on, sizeof on);
+#ifdef __3DS__
+    static int spare = 49200;       // this system does not choose a port by itself
+    if (!port) port = spare = spare >= 49900 ? 49200 : spare + 1;
+#endif
     sockaddr_in a = address(INADDR_ANY, port);
     if (bind(fd_, (sockaddr*)&a, sizeof a) < 0 || fcntl(fd_, F_SETFL, fcntl(fd_, F_GETFL, 0) | O_NONBLOCK) < 0) {
         close();

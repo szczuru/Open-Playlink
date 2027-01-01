@@ -56,7 +56,9 @@ public:
     // By the end of its path, e.g. "Bust/Timeline". Null when the assets have none.
     const Timeline* timeline(const std::string& screen, const std::string& path) const;
     const Palette* palette(int type) const { auto it = palettes_.find(type); return it == palettes_.end() ? nullptr : &it->second; }
+    static void recycle(std::vector<std::unique_ptr<Node>>& trees);     // empties the list; the next copies use the nodes again
     static void draw(ICanvas& c, const std::vector<Node*>& roots, const Assets& assets);
+    static float centre;            // where the middle of the trees lies on the canvas, 960 unless the picture is narrower
 
 private:
     std::map<std::string, std::unique_ptr<Node>> screens_;

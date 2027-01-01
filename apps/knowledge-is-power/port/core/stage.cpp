@@ -60,8 +60,25 @@ void Node::only(const char* keep) {
     for (auto& c : children) c->active = c->name == keep;
 }
 
+// Every frame copies its screens. Nodes that are used again keep the memory of their texts, which saves most of that time.
+static std::vector<std::unique_ptr<Node>> spare;
+static constexpr size_t kSpare = 1500;
+
+static void putBack(std::unique_ptr<Node> n) {
+    for (auto& c : n->children) putBack(std::move(c));
+    n->children.clear();
+    if (spare.size() < kSpare) spare.push_back(std::move(n));
+}
+
+void Stage::recycle(std::vector<std::unique_ptr<Node>>& trees) {
+    for (auto& t : trees) if (t) putBack(std::move(t));
+    trees.clear();
+}
+
 static std::unique_ptr<Node> cloneOf(const Node& n, Node* parent) {
-    auto o = std::make_unique<Node>();
+    std::unique_ptr<Node> o;
+    if (spare.empty()) o = std::make_unique<Node>();
+    else { o = std::move(spare.back()); spare.pop_back(); }
     o->name = n.name; o->active = n.active;
     o->x = n.x; o->y = n.y; o->turn = n.turn; o->sx = n.sx; o->sy = n.sy;
     o->panel = n.panel; o->clips = n.clips; o->panelDepth = n.panelDepth; o->depth = n.depth; o->alpha = n.alpha;
@@ -89,7 +106,7 @@ Affine Node::world() const {
     Affine m = local(*this);
     for (const Node* p = parent; p; p = p->parent) m = local(*p).then(m);
     constexpr float k = rules::kUnit;
-    return Affine{k, 0, 0, -k, 960, 540}.then(m);
+    return Affine{k, 0, 0, -k, Stage::centre, 540}.then(m);
 }
 
 Rect Node::rect() const {
@@ -234,6 +251,8 @@ std::unique_ptr<Node> Stage::copy(const std::string& name) {
     return n;
 }
 
+float Stage::centre = 960;
+
 // --- drawing ----------------------------------------------------------------
 
 namespace {
@@ -283,7 +302,7 @@ void toned(ICanvas& c, const Node& n, const Item& i) {
 
 void Stage::draw(ICanvas& c, const std::vector<Node*>& roots, const Assets& assets) {
     std::vector<Item> items;
-    for (Node* r : roots) collect(*r, {rules::kUnit, 0, 0, -rules::kUnit, 960, 540}, 0, 1, {}, false, items);
+    for (Node* r : roots) collect(*r, {rules::kUnit, 0, 0, -rules::kUnit, centre, 540}, 0, 1, {}, false, items);
     std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
         return a.panel != b.panel ? a.panel < b.panel : a.depth < b.depth;
     });

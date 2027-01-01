@@ -30,7 +30,7 @@ GpuCanvas::~GpuCanvas() { forget(); }
 // --- pictures in graphics memory --------------------------------------------
 
 int GpuCanvas::upload(int w, int h, const uint32_t* px, int stride) {
-    if (w <= 0 || h <= 0 || w > 4096 || h > 4096) return 0;
+    if (w <= 0 || h <= 0 || w > largestSide || h > largestSide) return 0;
     const size_t size = (size_t)((w + 7) & ~7) * h * 4;
     for (;;) {
         if (bytes_ + size <= textureBudget)
@@ -465,7 +465,10 @@ bool GpuCanvas::turning(const Widget& w, const Affine& m, Colour tint) {
             reach *= 1.01f;             // the rim is made of straight pieces
             if (q.segments <= 0) reach = std::min(reach, half * w.outer);
         }
-        const int around = std::clamp((int)std::ceil(q.segments * 2), big && q.segments > 0 ? 48 : 96, 192), rings = q.curve != 0 ? 32 : 10;
+        // A small screen shows no difference with fewer tiles, and every corner costs its processor time.
+        const bool small = h_ <= 300;
+        const int around = std::clamp((int)std::ceil(q.segments * (small ? 1 : 2)), small ? 32 : big && q.segments > 0 ? 48 : 96, small ? 96 : 192);
+        const int rings = q.curve != 0 ? (small ? 18 : 32) : small ? 7 : 10;
         auto corner = [&](int ring, int step, float base) {
             const float r = from + (reach - from) * std::pow((float)ring / rings, 1.5f), angle = step * 6.2831853f / around;
             Vertex v;
@@ -658,7 +661,7 @@ GpuCanvas::Pixels GpuCanvas::scaled(const Cells& c, int width, int height, int f
             uint32_t& to = out.px[(size_t)j * width + i];
             if (!grain) { to = a << 24 | b << 16 | g << 8 | r; continue; }
             const unsigned shine = g0[x.grain] + g0[x.next] + g1[x.grain] + g1[x.next];
-            to = a << 24 | std::min(255u, b * shine >> 9) << 16 | std::min(255u, g * shine >> 9) << 8 | std::min(255u, r * shine >> 9);
+            to = a << 24 | std::min<uint32_t>(255, b * shine >> 9) << 16 | std::min<uint32_t>(255, g * shine >> 9) << 8 | std::min<uint32_t>(255, r * shine >> 9);
         }
     } });
     return out;
@@ -722,14 +725,18 @@ bool GpuCanvas::circle(const Widget& w, const Affine& m, Colour tint) {
     const int around = std::clamp((int)(std::sqrt(far / pixel) * 5), 24, 144);
     const float reach = far / std::cos(3.14159265f / around);      // so that the straight sides stay outside
     const float x0 = ring ? -9.f : 0.f, x1 = ring ? 9.f : 1.f;
+    float rim[145][2];
     for (int i = 0; i < around; ++i) {
-        Vertex v[24] = {{q.x, q.y, 0, 0.5f}};
-        for (int k = 0; k < 2; ++k) {
-            const float angle = (i + k) * 6.2831853f / around;
-            v[k + 1] = {q.x + reach * std::cos(angle), q.y + reach * std::sin(angle) / ky, 1, 0.5f};
-        }
-        Vertex part[24];
-        const int n = cut(v, 3, part, x0, x0, x1, x1);
+        const float angle = i * 6.2831853f / around;
+        rim[i][0] = q.x + reach * std::cos(angle); rim[i][1] = q.y + reach * std::sin(angle) / ky;
+    }
+    rim[around][0] = rim[0][0]; rim[around][1] = rim[0][1];
+    auto inside = [&](const Vertex& p) { return p.x >= x0 && p.x <= x1 && p.y >= x0 && p.y <= x1; };
+    for (int i = 0; i < around; ++i) {
+        Vertex v[3] = {{q.x, q.y, 0, 0.5f}, {rim[i][0], rim[i][1], 1, 0.5f}, {rim[i + 1][0], rim[i + 1][1], 1, 0.5f}}, part[24];
+        int n = 3;
+        if (inside(v[0]) && inside(v[1]) && inside(v[2])) std::copy(v, v + 3, part);
+        else n = cut(v, 3, part, x0, x0, x1, x1);
         for (int k = 0; k < n; ++k) {
             const float x = w.left() + part[k].x * w.w, y = w.bottom() + part[k].y * w.h;
             m.at(x, y, part[k].x, part[k].y);
@@ -756,26 +763,27 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
     if (glitter && huge(w, m)) return false;
 
     Cells c{nullptr, {}, {}, 1, {}, {}, {0, 0, 1, 1}, {0, 0, 1, 1}};      // px, py: where the cuts lie on the widget, from the top left
-    float shrink;
+    float shrink, cell[2] = {1, 1};      // size of a tile, units
     if (w.kind == Widget::Sprite) {
         const size_t colon = w.picture.find(':');
         const Sprite* s = assets_.sprite(w.picture.substr(colon == std::string::npos ? 0 : colon + 1));
         c.im = s ? load(assets_.atlases()[s->atlas]) : nullptr;
-        if (!c.im || s->x + s->w > c.im->w || s->y + s->h > c.im->h || s->w <= 0 || s->h <= 0) return true;
-        c.x[0] = c.x[1] = s->x; c.x[2] = c.x[3] = s->x + s->w; c.y[0] = c.y[1] = s->y; c.y[2] = c.y[3] = s->y + s->h;
+        if (!c.im || s->x + s->tw > c.im->w || s->y + s->th > c.im->h) return true;
+        c.x[0] = c.x[1] = s->x; c.x[2] = c.x[3] = s->x + s->tw; c.y[0] = c.y[1] = s->y; c.y[2] = c.y[3] = s->y + s->th;
         if (w.type == Widget::Sliced && (s->bl | s->br | s->bt | s->bb)) {
-            if (s->bl + s->br > s->w || s->bt + s->bb > s->h) return false;
-            c.x[1] += s->bl; c.x[2] -= s->br; c.y[1] += s->bt; c.y[2] -= s->bb;
+            if (s->bl + s->br > s->w || s->bt + s->bb > s->h || s->tl + s->tr > s->tw || s->tt + s->tb > s->th) return false;
+            c.x[1] += s->tl; c.x[2] -= s->tr; c.y[1] += s->tt; c.y[2] -= s->tb;
             const float fx = std::min(1.f, w.w / std::max(1, s->bl + s->br)), fy = std::min(1.f, w.h / std::max(1, s->bt + s->bb));
             c.px[1] = s->bl * fx / w.w; c.px[2] = 1 - s->br * fx / w.w; c.py[1] = s->bt * fy / w.h; c.py[2] = 1 - s->bb * fy / w.h;
-            shrink = 1 / std::max(kx * fx, ky * fy);
+            shrink = 1 / std::max(kx * fx / s->kx, ky * fy / s->ky);
         } else if (tiled) {
-            shrink = 1 / std::max(kx, ky);
+            cell[0] = (float)s->w; cell[1] = (float)s->h;
+            shrink = 1 / std::max(kx / s->kx, ky / s->ky);
         } else {
             const float wide = (float)(s->w + s->pl + s->pr), high = (float)(s->h + s->pt + s->pb);
             c.px[0] = c.px[1] = s->pl / wide; c.px[2] = c.px[3] = (s->pl + s->w) / wide;
             c.py[0] = c.py[1] = s->pt / high; c.py[2] = c.py[3] = (s->pt + s->h) / high;
-            shrink = std::min(wide / (w.w * kx), high / (w.h * ky));
+            shrink = std::min(wide * s->kx / (w.w * kx), high * s->ky / (w.h * ky));
         }
     } else {
         if (w.picture.empty()) return false;
@@ -874,7 +882,7 @@ bool GpuCanvas::direct(const Widget& w, const Affine& m, Colour tint) {
         return true;
     }
     if (tiled) {                // from the top left; the last ones are cut
-        const float tw = (float)(c.x[3] - c.x[0]) / w.w, th = (float)(c.y[3] - c.y[0]) / w.h;
+        const float tw = cell[0] / w.w, th = cell[1] / w.h;
         for (int j = 0; j * th < 1; ++j)
             for (int i = 0; i * tw < 1; ++i) {
                 const float x0 = i * tw, y0 = j * th, x1 = std::min(1.f, x0 + tw), y1 = std::min(1.f, y0 + th), u = (x1 - x0) / tw, v = (y1 - y0) / th;

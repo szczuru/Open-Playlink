@@ -1,7 +1,7 @@
 const TEXT = {
   pl: {
     other: 'English', title: 'Przenieś kontroler PlayLink na swój sprzęt',
-    lead: 'Zagraj na PS4 ze Switchem, Vitą, iPhone’em albo Steam Deckiem zamiast telefonu z Androidem. Wskaż oryginalny plik APK gry, a strona złoży z niego gotową paczkę.',
+    lead: 'Zagraj na PS4 ze Switchem, Vitą, New 3DS-em, iPhone’em albo Steam Deckiem zamiast telefonu z Androidem. Wskaż oryginalny plik APK gry, a strona złoży z niego gotową paczkę.',
     private: 'Pliki zostają na Twoim komputerze. Wszystko dzieje się w tej karcie przeglądarki.', again: 'Przygotuj jeszcze raz',
     trial: 'Wersja testowa z gałęzi dev. Porty mogą tu nie działać.', below: 'Sposób instalacji znajdziesz na tej stronie.', released: 'Przejdź do wersji wydanej', orXapk: ' Może być też plik XAPK, który ma w sobie APK i OBB.', needApk: 'Brakuje jeszcze pliku APK.', needExtra: 'Brakuje jeszcze pliku OBB.', files: 'Twoje pliki',
     app: 'Wybierz grę', target: 'Na czym chcesz grać?', file: 'Twój plik APK', go: 'Przygotuj paczkę', soon: 'w planach', ready: 'gotowe', untested: 'niesprawdzone',
@@ -16,17 +16,19 @@ const TEXT = {
       vita: 'Potrzebujesz konsoli z HENkaku albo h-encore i programu VitaShell.',
       ios: 'Potrzebujesz iPhone’a lub iPada z systemem 14 albo nowszym, komputera i Apple ID. Jailbreak nie jest potrzebny.',
       deck: 'Nie potrzebujesz niczego dodatkowego, wystarczy sam Steam Deck.',
+      n3ds: 'Potrzebujesz konsoli New Nintendo 3DS, New 3DS XL albo New 2DS XL z Luma3DS i Homebrew Launcherem oraz czytnika kart. Na starszych modelach (3DS, 3DS XL, 2DS) port się nie uruchomi.',
     },
     install: {
       switch: ['Rozpakuj ZIP do głównego katalogu karty SD. Gra trafi do własnego folderu <code>/switch/$FOLDER/</code>. Jeśli masz starszą wersję, usuń plik <code>/switch/$FOLDER.nro</code>; ustawienia w folderze gry zostaną.', 'Otwórz Homebrew Menu, najlepiej przytrzymując R przy uruchamianiu dowolnej gry. Z albumu też działa, ale jest wtedy mniej pamięci.', 'Uruchom „$NAME”.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       vita: ['W VitaShell naciśnij SELECT i skopiuj plik VPK na konsolę przez USB albo FTP.', 'Wybierz ten plik w VitaShell i potwierdź instalację. Potem można go usunąć.', 'Uruchom „$NAME” z ekranu głównego.', 'Połącz konsolę i PS4 z tą samą siecią i uruchom grę na PS4.'],
       ios: ['Zainstaluj plik IPA programem Sideloadly, AltStore albo SideStore. Podpisze go Twoim Apple ID.', 'W Ustawieniach → Ogólne → VPN i zarządzanie urządzeniem zaufaj swojemu Apple ID. Od iOS 16 włącz też Tryb dewelopera: Prywatność i ochrona.', 'Przy pierwszym uruchomieniu zezwól na dostęp do sieci lokalnej, bo bez tego aplikacja nie znajdzie PS4.', 'Połącz urządzenie i PS4 z tą samą siecią i uruchom grę na PS4.', 'Z darmowym Apple ID odnawiaj aplikację co 7 dni tym samym programem.'],
       deck: ['Przejdź do trybu pulpitu i rozpakuj ZIP, np. do katalogu domowego.', 'Kliknij program w rozpakowanym folderze prawym przyciskiem i wybierz „Add to Steam” („Dodaj do Steam”). Gdyby się nie uruchamiał, zaznacz w jego właściwościach, że jest wykonywalny.', 'Wróć do trybu gry i uruchom go z biblioteki, z działu „Spoza Steam”.', 'Połącz Steam Decka i PS4 z tą samą siecią i uruchom grę na PS4.'],
+      n3ds: ['Rozpakuj ZIP do głównego katalogu karty SD. Gra trafi do folderu <code>/3ds/$FOLDER/</code>.', 'Dźwięk wymaga pliku <code>/3ds/dspfirm.cdc</code>. Jeśli go nie masz, otwórz menu Luma3DS (L + strzałka w dół + SELECT) i w „Miscellaneous options” wybierz „Dump DSP firmware”. Wystarczy to zrobić raz.', 'Otwórz Homebrew Launcher i uruchom „$NAME”.', 'Połącz konsolę i PS4 z tą samą siecią Wi-Fi i uruchom grę na PS4. 3DS łączy się tylko z sieciami 2,4 GHz.'],
     },
   },
   en: {
     other: 'Polski', title: 'Take the PlayLink controller to your own device',
-    lead: 'Play on the PS4 with a Switch, a Vita, an iPhone or a Steam Deck instead of an Android phone. Choose the original APK file of the game and this page turns it into a finished package.',
+    lead: 'Play on the PS4 with a Switch, a Vita, a New 3DS, an iPhone or a Steam Deck instead of an Android phone. Choose the original APK file of the game and this page turns it into a finished package.',
     private: 'The files stay on your computer. Everything happens in this browser tab.', again: 'Build it again',
     trial: 'Trial version from the dev branch. Ports may not work here.', below: 'You will find how to install it on this page.', released: 'Go to the released version', orXapk: ' An XAPK file, which holds both the APK and the OBB, will do as well.', needApk: 'The APK file is still missing.', needExtra: 'The OBB file is still missing.', files: 'Your files',
     app: 'Choose a game', target: 'What do you want to play on?', file: 'Your APK file', go: 'Build the package', soon: 'planned', ready: 'ready', untested: 'untested',
@@ -41,12 +43,14 @@ const TEXT = {
       vita: 'You need a console with HENkaku or h-encore and VitaShell.',
       ios: 'You need an iPhone or iPad with version 14 or newer, a computer and an Apple ID. No jailbreak is needed.',
       deck: 'You need nothing but the Steam Deck itself.',
+      n3ds: 'You need a New Nintendo 3DS, New 3DS XL or New 2DS XL with Luma3DS and the Homebrew Launcher, and a card reader. The port does not start on the older models (3DS, 3DS XL, 2DS).',
     },
     install: {
       switch: ['Unpack the ZIP to the root of the SD card. The game gets its own folder, <code>/switch/$FOLDER/</code>. If you have an older version, delete the file <code>/switch/$FOLDER.nro</code>; your settings in the folder of the game stay.', 'Open the Homebrew Menu, ideally by holding R while you start any game. The album works too, but leaves less memory.', 'Start “$NAME”.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       vita: ['Press SELECT in VitaShell and copy the VPK file to the console over USB or FTP.', 'Choose the file in VitaShell and confirm the installation. After that you can delete it.', 'Start “$NAME” from the home screen.', 'Connect the console and the PS4 to the same network and start the game on the PS4.'],
       ios: ['Install the IPA file with Sideloadly, AltStore or SideStore. It signs the file with your Apple ID.', 'Trust your Apple ID in Settings → General → VPN & Device Management. From iOS 16 on, also turn on Developer Mode in Privacy & Security.', 'At the first start allow access to the local network; without it the app cannot find the PS4.', 'Connect the device and the PS4 to the same network and start the game on the PS4.', 'With a free Apple ID, refresh the app every 7 days with the same tool.'],
       deck: ['Switch to Desktop Mode and unpack the ZIP, for example to your home folder.', 'Right-click the program in the new folder and choose “Add to Steam”. If it does not start, mark it as executable in its properties.', 'Return to Gaming Mode and start it from the library, under “Non-Steam”.', 'Connect the Steam Deck and the PS4 to the same network and start the game on the PS4.'],
+      n3ds: ['Unpack the ZIP to the root of the SD card. The game gets its own folder, <code>/3ds/$FOLDER/</code>.', 'Sound needs the file <code>/3ds/dspfirm.cdc</code>. If you do not have it, open the Luma3DS menu (L + D-pad down + SELECT) and choose “Dump DSP firmware” in “Miscellaneous options”. Once is enough.', 'Open the Homebrew Launcher and start “$NAME”.', 'Connect the console and the PS4 to the same Wi-Fi network and start the game on the PS4. The 3DS joins 2.4 GHz networks only.'],
     },
   },
 };
@@ -71,10 +75,11 @@ const SHAPES = {
   vita: '<rect x="4" y="11" width="64" height="27" rx="13"/><rect x="20" y="15" width="32" height="19" rx="2"/><path d="M12 21v7M9 24.500h6M60 21v.1M60 28v.1"/>',
   ios: '<rect x="25" y="4" width="22" height="40" rx="5"/><path d="M33 9h6"/>',
   deck: '<path d="M12 10h48c5 0 8 3 8 8l-2 13c-1 5-4 7-8 7H14c-4 0-7-2-8-7L4 18c0-5 3-8 8-8z"/><rect x="21" y="15" width="30" height="18" rx="2"/><path d="M13 18v.1M59 18v.1M11 28h5M56 28h5"/>',
+  n3ds: '<rect x="14" y="3" width="44" height="20" rx="3"/><rect x="22" y="7" width="28" height="12" rx="1"/><rect x="14" y="25" width="44" height="20" rx="3"/><rect x="26" y="28" width="20" height="13" rx="1"/><path d="M20 31v.1M20 38v.1M52 31v.1M52 38v.1"/>',
 };
 const picture = (d, box) => `<svg viewBox="0 0 ${box}" aria-hidden="true">${d}</svg>`;
 const look = (id) => GAMES[id] ?? OTHER;
-const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iPhone / iPad', deck: 'Steam Deck' };
+const DEVICES = { switch: 'Nintendo Switch', vita: 'PS Vita', ios: 'iPhone / iPad', deck: 'Steam Deck', n3ds: 'New Nintendo 3DS' };
 
 const $ = (id) => document.getElementById(id);
 let language = navigator.language.startsWith('pl') ? 'pl' : 'en';

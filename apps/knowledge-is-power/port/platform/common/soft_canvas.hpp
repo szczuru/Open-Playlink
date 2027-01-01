@@ -22,9 +22,15 @@ public:
     // Forgets pictures that were not used lately while there are more than imageBudget bytes of them.
     // Call between frames.
     virtual void trim();
+    virtual void resume() {}                                    // instead of trim(): another picture of the same frame
     virtual void finish() {}                                    // the picture is complete
     size_t imageBudget = SIZE_MAX, sheetBudget = 64u << 20;     // bytes; for platforms with little memory
     void addFallbackFont(const uint8_t* data, size_t size);     // data must stay alive
+    // For a device with two screens of different widths: the next pictures go to one that wide. Needs a finish() before.
+    void view(int width) { w_ = width; clip(nullptr); }
+    // A font of the system that is no TrueType file, for letters that the others lack. Coverage in rows, `line` pixels from line to line.
+    struct SystemGlyph { int w = 0, h = 0, left = 0, top = 0; float advance = 0, line = 1; std::vector<uint8_t> a; };     // top: from the base line, down
+    std::function<bool(unsigned cp, SystemGlyph& out)> systemGlyph;
     void setTarget(uint32_t* pixels, int stride) { px_ = pixels; stride_ = stride; }    // stride in pixels
     virtual void putImage(const std::string& name, const wire::Bytes& encoded);                 // e.g. portraits from the console
 
@@ -66,6 +72,7 @@ protected:
     Stamp stamp(const Image& im, const Quad& q, Colour tint, const Image* face) const;
     virtual void blit(const Image& im, float sx, float sy, float sw, float sh, Rect r, Colour tint);
     void blend(int x, int y, unsigned r, unsigned g, unsigned b, unsigned a);
+    bool systemLetter(unsigned cp, int px, Glyph& out) const;
     bool addFace(Face& f, const uint8_t* data, size_t size);
     const Glyph& glyph(Font f, int px, unsigned cp, bool em = false);
     float wrap(Font f, int px, const std::vector<unsigned>& s, float width, std::vector<Line>& out, bool em = false);

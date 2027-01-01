@@ -14,8 +14,11 @@ public:
     size_t textureBudget = 48u << 20;           // bytes
     double makeBudget = 0;      // seconds: a frame that took longer to make its pictures leaves the others to the next one. 0: no limit
 
+    int largestSide = 4096;     // of a picture
+
     void preload(const std::vector<std::string>& more) override;
     void trim() override;
+    void resume() override { spent_ = 0; }
     void finish() override { flush(); }
     void putImage(const std::string& name, const wire::Bytes& encoded) override;
     wire::Bytes jpeg(int size, const std::function<void(ICanvas&)>& draw, int quality) override;

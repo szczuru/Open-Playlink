@@ -22,7 +22,7 @@
 
 namespace kip {
 
-static constexpr int kRate = 48000, kMaxVariants = 16, kMaxVoices = 16;
+static constexpr int kMaxVariants = 16, kMaxVoices = 16;
 
 const std::vector<Mixer::Clip>& Mixer::clips(const std::string& event) {
     auto it = events_.find(event);
@@ -34,19 +34,19 @@ std::vector<Mixer::Clip> Mixer::decode(const std::string& event) const {
     std::vector<Clip> list;
     wire::Bytes data;
     for (int i = 1; i <= kMaxVariants && assets_.files().read("snd/" + event + "_" + std::to_string(i) + ".ogg", data); ++i) {
-        int channels = 0, rate = 0;
+        int has = 0, from = 0;
         short* pcm = nullptr;
-        int n = stb_vorbis_decode_memory(data.data(), (int)data.size(), &channels, &rate, &pcm);
-        if (n > 0 && channels > 0 && rate > 0) {
+        int n = stb_vorbis_decode_memory(data.data(), (int)data.size(), &has, &from, &pcm);
+        if (n > 0 && has > 0 && from > 0) {
             Clip c;
-            size_t frames = (size_t)((long long)n * kRate / rate);
-            c.pcm.resize(frames * 2);
+            size_t frames = (size_t)((long long)n * rate / from);
+            c.pcm.resize(frames * channels);
             for (size_t f = 0; f < frames; ++f) {
-                long long pos = (long long)f * rate * 256 / kRate;
+                long long pos = (long long)f * from * 256 / rate;
                 int a = std::min(n - 1, (int)(pos >> 8)), b = std::min(n - 1, a + 1), t = (int)(pos & 255);
-                for (int ch = 0; ch < 2; ++ch) {
-                    int k = std::min(ch, channels - 1);
-                    c.pcm[f * 2 + ch] = (int16_t)((pcm[a * channels + k] * (256 - t) + pcm[b * channels + k] * t) / 256);
+                for (int ch = 0; ch < channels; ++ch) {
+                    int k = std::min(ch, has - 1);
+                    c.pcm[f * channels + ch] = (int16_t)((pcm[a * has + k] * (256 - t) + pcm[b * has + k] * t) / 256);
                 }
             }
             list.push_back(std::move(c));
@@ -79,10 +79,10 @@ void Mixer::play(const std::string& event) {
 }
 
 void Mixer::mix(int16_t* out, int frames) {
-    std::fill(out, out + frames * 2, (int16_t)0);
+    std::fill(out, out + frames * channels, (int16_t)0);
     std::lock_guard<std::mutex> hold(lock_);
     for (auto& v : voices_) {
-        size_t n = std::min((size_t)frames * 2, v.clip->pcm.size() - v.at);
+        size_t n = std::min((size_t)frames * channels, v.clip->pcm.size() - v.at);
         for (size_t i = 0; i < n; ++i) out[i] = (int16_t)std::clamp(out[i] + v.clip->pcm[v.at + i], -32768, 32767);
         v.at += n;
     }

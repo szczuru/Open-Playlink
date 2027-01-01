@@ -28,6 +28,13 @@ public:
 
     void update(double now);
     void draw(ICanvas& c);
+    // The same on two screens (ui_dual.cpp), of which the player touches the lower one. Their canvases are as high as
+    // the usual one and 1800 and 1440 wide; fingers are on the lower one. Needs the full asset set.
+    static constexpr int kTopWidth = 1800, kBottomWidth = 1440;
+    void drawTop(ICanvas& c);
+    void drawBottom(ICanvas& c);
+    void nudge(int steps);      // moves the slider of an estimate
+    void shoot();               // takes the photo, as its button does
     void drawOwnPortrait(ICanvas& c, float size);    // the photo, or a character that stands in for it
 
     // Any number of fingers; positions on the 1920 x 1080 canvas.
@@ -62,7 +69,7 @@ private:
     void click(Kind k, int i);
     const Region* hit(float x, float y) const;
     bool pressed(Kind k, int i) const;
-    void region(Rect r, Kind k, int i = 0) { regions_.push_back({r, k, i}); }
+    void region(Rect r, Kind k, int i = 0) { if (!top_) regions_.push_back({r, k, i}); }
     void button(ICanvas& c, Rect r, const std::string& label, Kind k, int i = 0, bool enabled = true);
     void panel(ICanvas& c, Rect r, Colour tint, bool lit = true);
     void timer(ICanvas& c);
@@ -103,6 +110,7 @@ private:
     void originalProfile();
     void originalPortrait();
     void showPhoto(Node& photo);
+    void fillProfile(Node& n);
     void originalTrivia(ICanvas& c);
     void originalGuess();
     void originalSorting();
@@ -113,6 +121,26 @@ private:
     void originalPrompt();
     void originalHolding();
     void originalOverlays(ICanvas& c);
+
+    // Two screens (ui_dual.cpp)
+    Node& blank(int panel);
+    Node& backdrop(bool coloured = true);
+    void logo(float x, float y, float size);
+    Node& character(Node& to, const std::string& avatar, float x, float y, float size);
+    void clock();
+    void question(const std::string& text, float height = 700, float y = -60);
+    void targetButton(Node& b, const PlayerSlot& p);
+    void optionsMenu(bool playing);
+    Rect answerPlace(int i) const;
+    void dualTopScreen();
+    void dualTopOverlays(ICanvas& c);
+    void dualInitial();
+    void dualAvatar();
+    void dualPortrait();
+    void dualTrivia(ICanvas& c);
+    void dualPower();
+    void dualOverlays(ICanvas& c);
+    void playArea(float& x, float& y) const;        // from the lower screen to the answering area of the game
 
     // Decades (ui_decades.cpp)
     void enter(Node& n, const std::string& name);       // colours of the room, animation with which a screen begins
@@ -152,6 +180,7 @@ private:
     IHost& host_;
     double now_ = 0;
     std::vector<Region> regions_;
+    bool dual_ = false, top_ = false;       // two screens; drawing the upper one
     std::map<int, Finger> fingers_;
     std::vector<Bomb> bombs_;
     double screenSeen_ = -1;

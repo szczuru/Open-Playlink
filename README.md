@@ -10,22 +10,22 @@ Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest ni
 
 ## Aplikacje
 
-| Aplikacja | Switch | PS Vita | iOS | Steam Deck |
-|---|---|---|---|---|
-| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | ✅ działa | ✅ działa | 🧪 | 🧪 |
-| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Frantics](apps/frantics) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [That's You! / To Jesteś Ty!](apps/thats-you) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Wordhunters / Łowcy słów](apps/wordhunters) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Chimparty / Szymparty](apps/chimparty) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Melbits World](apps/melbits-world) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [Erica](apps/erica) | 🧪 | 🧪 | 🧪 | 🧪 |
-| [UNO](apps/uno) | 🧪 | 🧪 | 🧪 | 🧪 |
+| Aplikacja | Switch | PS Vita | iOS | Steam Deck | New 3DS |
+|---|---|---|---|---|---|
+| [Knowledge is Power / Wiedza to Potęga](apps/knowledge-is-power) | ✅ działa | ✅ działa | 🧪 | 🧪 | 🧪 |
+| [Knowledge is Power: Decades / Wiedza to Potęga: Dekady](apps/knowledge-is-power-decades) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Hidden Agenda / Ukryty Plan](apps/hidden-agenda) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Ticket to Ride / Wsiąść do Pociągu](apps/ticket-to-ride) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Planet of the Apes: Last Frontier / Planeta Małp: Ostatnia granica](apps/planet-of-the-apes) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Frantics](apps/frantics) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [That's You! / To Jesteś Ty!](apps/thats-you) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Wordhunters / Łowcy słów](apps/wordhunters) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Chimparty / Szymparty](apps/chimparty) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Melbits World](apps/melbits-world) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [Erica](apps/erica) | 🧪 | 🧪 | 🧪 | 🧪 | — |
+| [UNO](apps/uno) | 🧪 | 🧪 | 🧪 | 🧪 | — |
 
-✅ sprawdzone na prawdziwym sprzęcie z PS4. 🧪 gotowe do wypróbowania: przechodzi testy z udawaną PS4, ale nikt jeszcze nie potwierdził całej gry na tym urządzeniu.
+✅ sprawdzone na prawdziwym sprzęcie z PS4. 🧪 gotowe do wypróbowania: przechodzi testy z udawaną PS4, ale nikt jeszcze nie potwierdził całej gry na tym urządzeniu. `—` oznacza, że portu na to urządzenie nie ma. Wersja na 3DS wymaga modelu **New** (New 3DS, New 3DS XL, New 2DS XL).
 
 ## Język, obrót obrazu i adres PS4
 

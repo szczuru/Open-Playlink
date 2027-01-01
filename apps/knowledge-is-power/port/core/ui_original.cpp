@@ -19,7 +19,7 @@ void Ui::flush(ICanvas& c) {
     std::vector<Node*> roots;
     for (auto& n : scene_) roots.push_back(n.get());
     Stage::draw(c, roots, assets_);
-    scene_.clear();
+    Stage::recycle(scene_);
 }
 
 // Makes a node react to touch and shows that it is held.
@@ -55,6 +55,7 @@ Node& Ui::topBar(const std::string& text) {
     n.panel = true;
     n.panelDepth = 14;
     n.at("InstructionsLabel").say(text);
+    if (dual_) { n.at("InstructionsLabel").look.w = 1760; n.show(top_); }
     return n;
 }
 
@@ -62,12 +63,14 @@ void Ui::backArrow(Kind k) {
     Node& n = scene("back");
     Node& b = n.at("BackButtonOwner");
     if (kDecades) { n.at("QuitButton").show(false); b.place(-966, 14); }     // laid out for a wider screen
+    if (dual_) b.place(client_.state().screen == Screen::Avatar && k == Back ? 640 : -684, client_.state().screen == Screen::Avatar && k == Back ? -300 : -12).scale(1.35f);
     touch(b, k);
 }
 
 void Ui::cog() {
     Node& n = scene(kDecades ? "cog" : "options");
     if (kDecades) n.at("CogButton").place(961, 515); else n.at("FullView").show(false);
+    if (dual_) n.at("CogButton").place(684, 492).scale(1.35f);
     n.at("CogButton/CrossIconSprite").show(false);
     n.at("CogButton/CogIconSprite").show();
     n.at("CogButton/SortingBackSprite").show();
@@ -82,6 +85,7 @@ void Ui::tick(Kind k, bool enabled) {
     n.panelDepth = 13;
     n.at("SpiralBackground").show(false);
     n.at("InputContainer").show(false);
+    if (dual_) n.at("ConfirmButton").place(600, 10).scale(1.25f);
     touch(n.at("ConfirmButton"), k);
 }
 
@@ -124,6 +128,17 @@ void Ui::originalInitial() {
         label.say(lastAddress.empty() ? "192.168." : lastAddress);
         if (!lastAddress.empty()) label.fade(1);
         n.at("invalid").show(now_ < noticeUntil_);
+        if (dual_) {
+            n.at("InstructionText").show(false);
+            n.at("InstructionText2").show(false);
+            n.at("IPInputField").grow(-110, 30);
+            Widget& caption = n.at("EnterIPLabel").place(-340, 250).look;
+            caption.w = 700; caption.h = 70; caption.size = 60; caption.align = 1;
+            Widget& bad = n.at("invalid").place(690, 250).look;
+            bad.w = 620; bad.h = 70; bad.size = 60;
+            label.look.w = 1300; label.look.h = 130; label.look.size = 110;
+            n.at("ConnectButton").place(600, 41).scale(1.25f);
+        }
         touch(n.at("IPInputField"), EnterIp);
         touch(n.at("ConnectButton"), AddressConnect);
         backArrow(PageBack);
@@ -135,6 +150,15 @@ void Ui::originalInitial() {
         n.at("num ps4s").say("(" + std::to_string(list.size()) + ")");
         Node& model = n.at("ConsoleConnectButtonTemplate");
         Node& owner = n.at("mobile Button container panel");
+        if (dual_) {
+            for (const char* part : {"MessageText", "ChooseAPS4Display"}) n.at(part).show(false);
+            owner.place(0, -782);
+            model.grow(-570, 0);
+            Widget& name = model.at("ButtonNameLabel").place(-650, 30).look;
+            name.w = 1300; name.h = 90; name.size = 84;
+            Widget& app = model.at("runningapplabel").place(650, -50).look;
+            app.w = 1300; app.h = 62; app.size = 56;
+        }
         for (int i = 0; i < (int)list.size() && i < 4; ++i) {
             Node& b = model.copyTo(owner);
             b.place(0, 549 - i * 220.f);
@@ -157,6 +181,10 @@ void Ui::originalInitial() {
     }
     static const char* const logos[] = {"de", "el", "en", "en-us", "fr", "es", "es-mx", "it", "pl", "pt", "pt-br", "ru"};
     for (const char* l : logos) if (assets_.language() == l) n.at("LogoTexture").look.picture = std::string("logo_") + l;
+    if (dual_) {
+        n.at("GUITransitioningContainer/Shared").show(false);
+        n.at("ConsoleButtonContainer").place(0, -30).scale(1.25f);
+    }
     int awake = 0, first = -1;
     for (int i = 0; i < (int)list.size(); ++i) if (list[i].awake) { ++awake; if (first < 0) first = i; }
     const bool busy = status == ConnectionStatus::Trying || status == ConnectionStatus::Connected, found = awake && !busy;
@@ -195,7 +223,11 @@ void Ui::originalLanguages() {
         if (std::find(known.begin(), known.end(), kLanguages[i].code) == known.end()) continue;
         Node& b = model.copyTo(n);
         const bool current = assets_.language() == kLanguages[i].code;
-        b.place(-650 + (shown % 3) * 650.f, 380 - (shown / 3) * 138.f).scale(0.82f);
+        if (dual_) {
+            b.place(-500 + (shown % 3) * 500.f, 320 - (shown / 3) * 134.f).grow(-262, 4);
+            Widget& w = b.at("Label").look;
+            w.w = 460; w.h = 100; w.size = 62;
+        } else b.place(-650 + (shown % 3) * 650.f, 380 - (shown / 3) * 138.f).scale(0.82f);
         b.at("Label").say(kLanguages[i].name).tint(current ? kWhite : Colour{0.25f, 0.25f, 0.25f, 1});
         b.at("bg").tint(current ? Colour{0.937f, 0.329f, 0.447f, 1} : kWhite);
         b.at("Chevron").show(false);
@@ -213,6 +245,10 @@ void Ui::originalProfile() {
         Node& label = n.at("NameInputLabel");
         label.say(s.name.empty() ? t("EnterNameTitle") : s.name);
         if (!s.name.empty()) label.fade(1);
+        if (dual_) {
+            n.at("NameInputField").place(0, 60).scale(1.3f);
+            n.at("ConfirmButton").place(600, 10).scale(1.25f);
+        }
         touch(n.at("NameInputField"), EditName);
         if (s.name.empty()) n.at("ConfirmationArea").show(false); else touch(n.at("ConfirmButton"), NameNext);
         topBar(t("EnterNameTitle"));
@@ -221,28 +257,7 @@ void Ui::originalProfile() {
     if (s.screen == Screen::ConfirmProfile) {
         Node& n = scene("confirm");
         rays(n);
-        // Without a photo the frame holds the portrait that the port sends to the console.
-        Node& frame = n.at("PhotoTexture");
-        if (!photo.empty()) showPhoto(frame);
-        else {
-            frame.look.kind = Widget::Sprite;
-            frame.look.type = Widget::Simple;
-            frame.look.picture = "GUISharedNewAtlas:circle_550";
-            frame.tint({0.98f, 0.76f, 0.2f, 1});
-        }
-        if (const char* p = pictureOf(s.lockedAvatar)) {
-            const std::string name = p;
-            n.at("Avatar").look.picture = "plain_" + name;
-            n.at("AvatarBg").look.picture = "avatar_" + name;
-            if (photo.empty()) {
-                Node& face = frame.copyTo(*frame.parent);
-                face.look.kind = Widget::Texture;
-                face.look.picture = "plain_" + name;
-                face.look.w = 500; face.look.h = 746;
-                face.tint(kWhite);
-            }
-        }
-        n.at("NameLabel").say(s.name);
+        fillProfile(n);
         touch(n.at("ConfirmButton"), Confirm);
         topBar(t("ConfirmProfileTitle"));
         backArrow(Back);
@@ -285,6 +300,32 @@ void Ui::originalProfile() {
     topBar(t("AvatarSelectChooseCharacterInstruction"));
     backArrow(Back);
     tick(CharacterNext, !s.selectedAvatar.empty() && ok);
+}
+
+// The player with the character and the name. Without a photo the frame holds the portrait that the port sends to the console.
+void Ui::fillProfile(Node& n) {
+    const auto& s = client_.state();
+    Node& frame = n.at("PhotoTexture");
+    if (!photo.empty()) showPhoto(frame);
+    else {
+        frame.look.kind = Widget::Sprite;
+        frame.look.type = Widget::Simple;
+        frame.look.picture = "GUISharedNewAtlas:circle_550";
+        frame.tint({0.98f, 0.76f, 0.2f, 1});
+    }
+    if (const char* p = pictureOf(s.lockedAvatar)) {
+        const std::string name = p;
+        n.at("Avatar").look.picture = "plain_" + name;
+        n.at("AvatarBg").look.picture = "avatar_" + name;
+        if (photo.empty()) {
+            Node& face = frame.copyTo(*frame.parent);
+            face.look.kind = Widget::Texture;
+            face.look.picture = "plain_" + name;
+            face.look.w = 500; face.look.h = 746;
+            face.tint(kWhite);
+        }
+    }
+    n.at("NameLabel").say(s.name);
 }
 
 // The photo in a circle, mirrored like the picture the player posed for.
@@ -363,6 +404,11 @@ void Ui::originalPortrait() {
 
 // --- questions --------------------------------------------------------------
 
+Rect Ui::answerPlace(int i) const {
+    const Rect r = answerRect(i);
+    return dual_ ? Rect{r.x * kDualX, (r.y - rules::kTopBar) * kDualY, r.w * kDualX, r.h * kDualY} : r;
+}
+
 void Ui::originalTrivia(ICanvas& c) {
     const auto& s = client_.state();
     const auto& q = s.trivia;
@@ -385,13 +431,15 @@ void Ui::originalTrivia(ICanvas& c) {
     const Node& words = model.at(kDecades ? "LabelRenderer/Label" : "PressButtonVisuals/Label");
     const Colour ink = words.colour;
     Widget label = words.look;
+    if (dual_) { label.w = 530; label.h = 330; label.size = 116; }
     const bool loose = q.scatter || q.disco;        // the text comes later, letter by letter
     std::vector<std::string> texts;
     for (int i = 0; i < (int)q.answers.size() && i < 4; ++i) {
-        const Rect r = answerRect(i);
+        const Rect r = answerPlace(i);
         texts.push_back(withHoles(q.answers[i].text, q.redacted[i]));
         Node& b = model.copyTo(owner);
-        b.place((r.x + r.w / 2 - 960) / kUnit, (540 - r.y - r.h / 2) / kUnit).grow(0, r.h / kUnit - 650);
+        b.place((r.x + r.w / 2 - Stage::centre) / kUnit, (540 - r.y - r.h / 2) / kUnit).grow(dual_ ? r.w / kUnit - 906 : 0, r.h / kUnit - 650);
+        if (dual_) for (const char* part : {"PressButtonVisuals/Label", "OnLabel"}) { Widget& w = b.at(part).look; w.w = label.w; w.h = label.h; w.size = label.size; }
         // Areas of the glow keep their distance to the button, the text keeps its own box.
         if (kDecades) {
             b.at("LabelRenderer").show(false);
@@ -417,7 +465,7 @@ void Ui::originalTrivia(ICanvas& c) {
     flush(c);
     if (kDecades) drawFloor(c);
     for (int i = 0; i < (int)texts.size(); ++i) {
-        const Rect r = answerRect(i);
+        const Rect r = answerPlace(i);
         if (q.hidden[i]) continue;
         if (loose && q.ice[i] == 0) {
             label.text = texts[i];
@@ -442,7 +490,8 @@ void Ui::originalTrivia(ICanvas& c) {
     else if (s.primary.r + s.primary.g + s.primary.b < 2.99f) top.at("BackSprite").tint({s.background.r, s.background.g, s.background.b, 1});
     if (kDecades) top.at("RemainingTimeLabel_Mobile").place(-999, 517);      // laid out for a taller screen
     top.at("AnswerArea").place(0, 0);
-    top.at("AnsweringArea").place(0, -55);
+    top.at("AnsweringArea").place(0, dual_ ? 0 : -55);
+    if (dual_) top.at("TimeDisplay").show(false);
     const bool wrong = client_.inputBlocked() && !s.paused && q.wrongAnswers > 0 && q.bombsTouched == 0;
     Node& bulbs = top.at("EliminationBulbContainer").show(q.finale);
     if (wrong) {
@@ -452,7 +501,7 @@ void Ui::originalTrivia(ICanvas& c) {
         for (const char* part : {"Base", "InnerShadow"}) {
             Node& b = block.at(part).place(0, 0);
             b.look.w = 2068;
-            b.look.h = 1062;
+            b.look.h = dual_ ? 1172 : 1062;
         }
         Node& hint = block.at("Label").place(0, -190).tint(kWhite);
         hint.look.w = 1400;
@@ -466,8 +515,18 @@ void Ui::originalGuess() {
     n.at("VisualCanvas").show(false);
     n.at("minimumValue").say(number(g.min));
     n.at("maximumValue").say(number(g.max));
+    const float length = dual_ ? 980.f : 1370.f;
+    if (dual_) {
+        rays(stage_["holding"].at("SunBurst").copyTo(blank(0)));
+        n.at("Slider_Mobile").place(0, -40).scale(1.4f);
+        n.at("Slider_Mobile/Line").look.w = length;
+        n.at("minimumValue").place(-560, -230);
+        n.at("maximumValue").place(560, -230);
+        for (const char* part : {"minimumValue", "maximumValue"}) { Widget& w = n.at(part).look; w.w = 380; w.h = 110; w.size = 96; }
+        n.at("ConfirmButton_Mobile").show(false);
+    }
     slider_ = n.at("Slider_Mobile/Line").rect();
-    n.at("Slider_Mobile/Thumb").place((g.share - 0.5f) * 1370, 0);
+    n.at("Slider_Mobile/Thumb").place((g.share - 0.5f) * length, 0);
     // The number lies on the bubble; the unit follows it.
     const std::string value = number(g.value);
     Node& digits = n.at("MajorDigits").say(value).place(0, 0);
@@ -479,7 +538,7 @@ void Ui::originalGuess() {
     n.at("Units_Mobile").show(!g.unit.empty());
     n.at("unitsLabel").say(g.unit);
     region({slider_.x - 60, slider_.y - 90, slider_.w + 120, slider_.h + 180}, Slider);
-    touch(n.at("ConfirmButton_Mobile"), GuessConfirm);
+    if (dual_) tick(GuessConfirm, true); else touch(n.at("ConfirmButton_Mobile"), GuessConfirm);
 }
 
 void Ui::originalSorting() {
@@ -492,6 +551,13 @@ void Ui::originalSorting() {
     n.at("RightBucket/SpatToken").show(false);
     const int left = (int)q.answers.size() - q.current;
     n.at("RemainingLabel").say(assets_.text("LinkingAndSortingCounterLabel", std::to_string(left)));
+    if (dual_) {
+        n.at("CounterContainer").show(false);
+        n.at("ArrowsAndCircle").show(false);
+        n.at("LeftContainer").place(-768, 0).at("ScalingContainer").scale(0.72f);
+        n.at("RightContainer").place(768, 0).at("ScalingContainer").scale(0.72f);
+    }
+    const float bucket = dual_ ? 850.f : 1110.f;
     Node& model = n.at("SortAnswer");
     Node& owner = n.at("AnswerContainer/TransitioningContainer");
     float x = sortX_;
@@ -501,7 +567,7 @@ void Ui::originalSorting() {
         token.place(x, 0);
         token.at("Label").say(q.answers[q.current].text);
         const float r = 304 * kUnit;
-        region({960 - r, 540 - r, 2 * r, 2 * r}, SortCard);
+        region({Stage::centre - r, 540 - r, 2 * r, 2 * r}, SortCard);
     }
     const float since = (float)(now_ - sortDone_);
     if (q.current > 0 && since < 0.7f) {
@@ -511,7 +577,7 @@ void Ui::originalSorting() {
         if (since < 0.2f) {
             Node& token = model.copyTo(owner);
             float k = since / 0.2f;
-            token.place(sortFrom_ + ((toLeft ? -1110.f : 1110.f) - sortFrom_) * k, 0);
+            token.place(sortFrom_ + ((toLeft ? -bucket : bucket) - sortFrom_) * k, 0);
             token.deeper(1);
             token.at("Label").say(last.text);
         } else {
@@ -527,6 +593,11 @@ void Ui::originalLinking() {
     Node& n = scene("linking");
     rays(n.at("SunBurstBg"), false);
     n.at("SunBurstBg").look.phase *= 0.025f / 0.03f;
+    if (dual_) {
+        n.at("CounterContainer").show(false);
+        n.at("SpiralContainer").scale(0.8f);
+        for (int i = 1; i <= 6; ++i) { Node& slot = n.at(("Slot" + std::to_string(i)).c_str()); slot.place(slot.x * 0.76f, slot.y).scale(0.79f); }
+    }
     int open = 0;
     const bool result = q.lastA >= 0 && q.lastB >= 0;
     for (int i = 0; i < (int)q.answers.size(); ++i) {
@@ -552,7 +623,7 @@ void Ui::originalLinking() {
     Node& line = n.at("LineView").show(false);
     for (auto& f : fingers_) {
         if (f.second.kind != LinkCard || q.first < 0) continue;
-        const float x0 = (f.second.x0 - 960) / kUnit, y0 = (540 - f.second.y0) / kUnit, x1 = (f.second.x - 960) / kUnit, y1 = (540 - f.second.y) / kUnit;
+        const float x0 = (f.second.x0 - Stage::centre) / kUnit, y0 = (540 - f.second.y0) / kUnit, x1 = (f.second.x - Stage::centre) / kUnit, y1 = (540 - f.second.y) / kUnit;
         line.show().place(x0, y0);
         // Whole degrees and steps of eight units keep the number of prepared pictures low.
         line.turn = std::round(std::atan2(y1 - y0, x1 - x0) * 57.29578f);
@@ -576,11 +647,12 @@ void Ui::originalCategory() {
     Node& list = n.at("CategoryListContainer");
     Node& model = list.at("Template");
     const int count = std::max(1, (int)q.choices.size());
-    const float total = count * 424.f + (count - 1) * 45.f, k = std::min(1.f, 1800 / total);
+    const float total = count * 424.f + (count - 1) * 45.f, k = std::min(1.f, (dual_ ? 1480 : 1800) / total);
     for (int i = 0; i < (int)q.choices.size(); ++i) {
         Node& b = model.copyTo(list);
         b.scale(k).place((-total / 2 + 212 + i * 469.f) * k, -90);
         b.at("Label").say(q.choices[i].text);
+        if (dual_) { Widget& w = b.at("Label").place(0, 430).look; w.w = 456; w.h = 220; w.size = 84; }
         b.at("DoorBase").look.picture = door(q.choices[i].door);
         b.at("GlitterDoorBorder").look.picture = door(q.choices[i].door, "door_glitter");
         const bool held = pressed(CategoryDoor, i) || q.chosen == i;
@@ -613,6 +685,7 @@ void Ui::originalPower() {
             star.place(side[6] == 'L' ? 65.f : -65.f, 41);
         }
     }
+    if (dual_) slots.place(0, -30).scale(0.97f);
     for (int i = 0; i < 3; ++i) {
         char name[16];
         snprintf(name, sizeof name, "Slot%d", i + 1);
@@ -625,7 +698,7 @@ void Ui::originalPower() {
         const std::string suffix = powerSuffix(q.abilities[a].type);
         if (kDecades) powerPicture(slot, q.abilities[a]); else slot.at("Icon").look.picture = "GUIKipARGB:PowerPlayIcon_" + suffix;
         slot.at("NameLabel").say(kDecades ? powerName(q.abilities[a]) : t(("PowerPlayName_" + suffix).c_str()));
-        slot.at("DescLabel").say(kDecades ? powerText(q.abilities[a]) : t(("PowerPlayDescription_" + suffix).c_str())).show(!targeting);
+        slot.at("DescLabel").say(kDecades ? powerText(q.abilities[a]) : t(("PowerPlayDescription_" + suffix).c_str())).show(!targeting && !dual_);
         const bool chosen = targeting && a == q.chosen;
         if (chosen || pressed(AbilityCard, a)) slot.at("Glow").fade(targeting ? 0.4f : 0.8f);
         if (targeting && !chosen) slot.at("Icon").tint({0.6f, 0.68f, 0.75f, 1});
@@ -676,41 +749,48 @@ void Ui::originalPower() {
             const PlayerSlot& pl = *targets[i];
             Node& b = model.copyTo(area);
             b.place(x, y).scale(l.scale * 0.8f);
-            Node& visuals = b.at("buttonVisuals");
-            Node& photo = b.at("PhotoDisplay");
-            Node& disc = photo.copyTo(visuals);
-            disc.look.kind = Widget::Sprite;
-            disc.look.picture = "GUISharedNewAtlas:circle_550";
-            disc.look.material = Material();
-            disc.depth = 7;
-            disc.tint({pl.colour.r, pl.colour.g, pl.colour.b, 1});
-            Node& letter = b.at("NameLabel").copyTo(visuals);
-            letter.depth = 7;
-            letter.place(0, 20).look.h = 170;
-            letter.look.size = 160;
-            letter.say(toUtf8(toUtf16(pl.name).substr(0, 1)));
-            if (pl.image.empty()) photo.show(false);
-            photo.look.picture = "player:" + pl.image;
-            photo.look.mask = "mask_target";
-            photo.look.material = Material();
-            b.at("NameLabel").say(pl.name);
-            b.at("NameLabel").look.effect = 2;
-            b.at("NameLabel").look.effectColour = {0, 0, 0, 0.5f};
-            b.at("NameLabel").look.effectX = b.at("NameLabel").look.effectY = 2;
-            b.at("AWAY bg").show(pl.away);
-            const bool on = p.targetsAll() || std::find(q.targets.begin(), q.targets.end(), pl.slot) != q.targets.end();
-            if (on) b.at("ToggledOverlayGlowContainer").fade(1);
-            else if ((int)q.targets.size() >= p.targetCount) {
-                b.at("OnlyIfUnlocked").show(false);
-                b.at("DisabledVisuals").show();
-            }
-            region(b.rect(), Target, pl.slot);
+            targetButton(b, pl);
         }
     }
     const std::string suffix = powerSuffix(p.type);
     n.at("SummaryText").say(kDecades ? powerText(p) : t(("PowerPlayDescription_" + suffix).c_str())).fade(1);
     topBar(count ? t("PowerPlaySelectTargetInstructionLabel") : kDecades ? powerName(p) : t(("PowerPlayName_" + suffix).c_str()));
     tick(AbilityConfirm, p.targetsAll() || (int)q.targets.size() == p.targetCount);
+}
+
+// A player who can be chosen for a power.
+void Ui::targetButton(Node& b, const PlayerSlot& pl) {
+    const auto& q = client_.state().ability;
+    const auto& p = q.abilities[q.chosen];
+    Node& visuals = b.at("buttonVisuals");
+    Node& photo = b.at("PhotoDisplay");
+    Node& disc = photo.copyTo(visuals);
+    disc.look.kind = Widget::Sprite;
+    disc.look.picture = "GUISharedNewAtlas:circle_550";
+    disc.look.material = Material();
+    disc.depth = 7;
+    disc.tint({pl.colour.r, pl.colour.g, pl.colour.b, 1});
+    Node& letter = b.at("NameLabel").copyTo(visuals);
+    letter.depth = 7;
+    letter.place(0, 20).look.h = 170;
+    letter.look.size = 160;
+    letter.say(toUtf8(toUtf16(pl.name).substr(0, 1)));
+    if (pl.image.empty()) photo.show(false);
+    photo.look.picture = "player:" + pl.image;
+    photo.look.mask = "mask_target";
+    photo.look.material = Material();
+    b.at("NameLabel").say(pl.name);
+    b.at("NameLabel").look.effect = 2;
+    b.at("NameLabel").look.effectColour = {0, 0, 0, 0.5f};
+    b.at("NameLabel").look.effectX = b.at("NameLabel").look.effectY = 2;
+    b.at("AWAY bg").show(pl.away);
+    const bool on = p.targetsAll() || std::find(q.targets.begin(), q.targets.end(), pl.slot) != q.targets.end();
+    if (on) b.at("ToggledOverlayGlowContainer").fade(1);
+    else if ((int)q.targets.size() >= p.targetCount) {
+        b.at("OnlyIfUnlocked").show(false);
+        b.at("DisabledVisuals").show();
+    }
+    region(b.rect(), Target, pl.slot);
 }
 
 void Ui::originalOverrule() {
@@ -720,6 +800,11 @@ void Ui::originalOverrule() {
     n.at("CategoryLabel").say(q.category.text);
     n.at("DoorTexture").look.picture = door(q.category.door);
     const bool active = q.status == OverruleStatus::Active;
+    if (dual_) {
+        n.at("CategoryLabel").show(false);
+        n.at("Description").show(false);
+        n.at("OverruleButtonOwner").place(0, 0).scale(1.6f);
+    }
     n.at("TextContainer").show(active);
     n.at("OverlaySprite").fade(0);
     if (active) {
@@ -745,6 +830,7 @@ void Ui::originalPrompt() {
     rays(n);
     n.at("StartButtonOwner").show(s.startMode);
     n.at("ContinueButtonOwner").show(!s.startMode);
+    if (dual_) { n.at("StartButtonOwner").scale(1.28f); n.at("ContinueButtonOwner").scale(1.45f); }
     if (!s.startMode) {
         Node& b = n.at("ContinueButton");
         const bool on = s.continuePressed || pressed(Continue, 0);
@@ -785,6 +871,46 @@ void Ui::originalHolding() {
 }
 
 // --- over everything --------------------------------------------------------
+
+void Ui::optionsMenu(bool playing) {
+    const bool good = client_.link().good();
+    Node& n = scene("options");
+    if (dual_) {
+        n.at("Right").place(421, 0);
+        n.at("CogButton").place(684, 492).scale(1.35f);
+        for (const char* b : {"ConnectionHelpButton", "IntroSlidesButton", "LegalInfoButton"}) { Widget& w = n.at(b).at("Label").look; w.w = 690; w.h = 90; w.size = 66; n.at(b).at("Chevron").show(false); }
+        for (const char* b : {"DisconnectButtonCont", "MuteButtonCont"}) { Widget& w = n.at(b).at("Label").look; w.w = 340; w.h = 60; w.size = 44; }
+    } else region(n.at("ClickAwayButton").rect(), MenuCancel);
+    Node& cross = kDecades ? scene("cog") : n;
+    if (kDecades) {
+        cross.panel = n.panel;
+        cross.deeper(200);
+        cross.at("CogButton").place(961, 515);
+        cross.at("CogIconSprite").show(false);
+        cross.at("CrossIconSprite").show();
+        n.at("RightSide").place(1024, 0);
+        n.at("SlideableContainer").place(-1000, 0);
+        n.at("PrivacyButton").show(false);
+    }
+    region(cross.at("CogButton").rect(), MenuCancel);
+    cross.at("CogButton/OverlaySprite").fade(0);
+    Node& help = n.at("ConnectionHelpButton");
+    if (playing) { help.at("bg").tint({0.6f, 0.75f, 0.82f, 1}); } else touch(help, OpenHelp);
+    n.at("IntroSlidesButton/Label").say(t("Port_Language"));
+    touch(n.at("IntroSlidesButton"), LanguageMenu);
+    n.at("LegalInfoButton/Label").say(t("Port_Exit"));
+    touch(n.at("LegalInfoButton"), MenuExit);
+    n.at("AppPrivacyButton").show(false);
+    n.at("DisconnectButtonCont").show(playing);
+    n.at("DisconnectButtonCont/Label").say(t("CogMenuLeaveGameButtonLabel"));
+    if (playing) touch(n.at("DisconnectButton"), MenuLeave); else n.at("MuteButtonCont").place(0, 0);
+    n.at("IconSpriteOff").show(muted);
+    n.at("IconSpriteOn").fade(muted ? 0 : 1);
+    n.at("ToggledOverlay").fade(muted ? 0.459f : 1);
+    touch(n.at("MuteButton"), Mute);
+    n.at("connectionDisplay/Bad").show(playing && !good);
+    n.at("connectionDisplay/Good").show(playing && good);
+}
 
 void Ui::originalOverlays(ICanvas& c) {
     const auto& s = client_.state();
@@ -831,37 +957,7 @@ void Ui::originalOverlays(ICanvas& c) {
     if (menu_) {
         flush(c);
         region(kScreen, Shield);
-        Node& n = scene("options");
-        region(n.at("ClickAwayButton").rect(), MenuCancel);
-        Node& cross = kDecades ? scene("cog") : n;
-        if (kDecades) {
-            cross.panel = n.panel;
-            cross.deeper(200);
-            cross.at("CogButton").place(961, 515);
-            cross.at("CogIconSprite").show(false);
-            cross.at("CrossIconSprite").show();
-            n.at("RightSide").place(1024, 0);
-            n.at("SlideableContainer").place(-1000, 0);
-            n.at("PrivacyButton").show(false);
-        }
-        region(cross.at("CogButton").rect(), MenuCancel);
-        cross.at("CogButton/OverlaySprite").fade(0);
-        Node& help = n.at("ConnectionHelpButton");
-        if (playing) { help.at("bg").tint({0.6f, 0.75f, 0.82f, 1}); } else touch(help, OpenHelp);
-        n.at("IntroSlidesButton/Label").say(t("Port_Language"));
-        touch(n.at("IntroSlidesButton"), LanguageMenu);
-        n.at("LegalInfoButton/Label").say(t("Port_Exit"));
-        touch(n.at("LegalInfoButton"), MenuExit);
-        n.at("AppPrivacyButton").show(false);
-        n.at("DisconnectButtonCont").show(playing);
-        n.at("DisconnectButtonCont/Label").say(t("CogMenuLeaveGameButtonLabel"));
-        if (playing) touch(n.at("DisconnectButton"), MenuLeave); else n.at("MuteButtonCont").place(0, 0);
-        n.at("IconSpriteOff").show(muted);
-        n.at("IconSpriteOn").fade(muted ? 0 : 1);
-        n.at("ToggledOverlay").fade(muted ? 0.459f : 1);
-        touch(n.at("MuteButton"), Mute);
-        n.at("connectionDisplay/Bad").show(playing && !link.good());
-        n.at("connectionDisplay/Good").show(playing && link.good());
+        optionsMenu(playing);
     }
     if (s.popup.open) {
         flush(c);

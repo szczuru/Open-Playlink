@@ -104,11 +104,18 @@ void Assets::load(const std::string& language) {
         for (auto& atlas : j.members()) {
             for (auto& s : atlas.second.members()) {
                 const Json& v = s.second;
-                Sprite p{(int)atlases_.size(), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+                Sprite p{};
+                p.atlas = (int)atlases_.size();
                 bool ok = safeInt(v["x"], p.x, 8192) && safeInt(v["y"], p.y, 8192) && safeInt(v["w"], p.w, 8192) && safeInt(v["h"], p.h, 8192)
                     && safeInt(v["bl"], p.bl, p.w) && safeInt(v["br"], p.br, p.w) && safeInt(v["bt"], p.bt, p.h) && safeInt(v["bb"], p.bb, p.h)
                     && safeInt(v["pl"], p.pl, 8192) && safeInt(v["pr"], p.pr, 8192) && safeInt(v["pt"], p.pt, 8192) && safeInt(v["pb"], p.pb, 8192);
-                if (ok && p.w > 0 && p.h > 0) sprites_[s.first] = p;
+                if (!ok || p.w <= 0 || p.h <= 0) continue;
+                p.tw = p.w; p.th = p.h; p.tl = p.bl; p.tr = p.br; p.tt = p.bt; p.tb = p.bb;
+                if (const auto& t = v["t"].items(); t.size() == 8)
+                    if (!safeInt(t[0], p.x, 8192) || !safeInt(t[1], p.y, 8192) || !safeInt(t[2], p.tw, 8192) || !safeInt(t[3], p.th, 8192) || p.tw <= 0 || p.th <= 0
+                        || !safeInt(t[4], p.tl, p.tw) || !safeInt(t[5], p.tr, p.tw) || !safeInt(t[6], p.tt, p.th) || !safeInt(t[7], p.tb, p.th)) continue;
+                p.kx = (float)p.tw / p.w; p.ky = (float)p.th / p.h;
+                sprites_[s.first] = p;
             }
             atlases_.push_back("atlas/" + atlas.first + ".png");
         }

@@ -19,11 +19,12 @@ public:
     void touch(Ui& ui, const Touches& now);
     void cursor(Ui& ui, float dx, float dy, float dt, bool pressed, bool held, bool released);     // dx, dy: -1..1
     void draw(ICanvas& c) const;
+    void area(float width) { width_ = width; x_ = width / 2; }      // of the canvas, if it is not the usual one
     void reset(Ui& ui);         // lets go of everything, e.g. before the keyboard opens
 private:
     static constexpr int kPadFinger = 1000;
     Touches fingers_;
-    float x_ = 960, y_ = 540;
+    float x_ = 960, y_ = 540, width_ = 1920;
     bool visible_ = false;
 };
 
@@ -40,6 +41,8 @@ public:
         std::function<void(int parts, const std::function<void(int)>& work)> parallel;
         Gpu* gpu = nullptr;             // draws the screens, if there is one
         Camera* camera = nullptr;       // for the photo of the player
+        IFiles* files = nullptr;        // the assets, if they are not separate files
+        int lower = 0;                  // width of a second screen below, which the player touches; needs a Gpu
     };
     struct TextRequest { std::string title, initial; int maxLength = 0; bool address = false; };
 
@@ -50,6 +53,8 @@ public:
     void wake() { discovery.stop(); }       // after a suspension, which may have closed the sockets; the screens start it again
     void preload();                         // everything the screens need, for slow processors with enough memory
     void draw(uint32_t* pixels, int stride);    // stride in pixels; with a Gpu there are none
+    // On two screens. The upper one may keep its last picture, which leaves more time for the one under the finger.
+    void drawBoth(bool upper);
     bool playing() const { return link.status() == ConnectionStatus::Connected; }
     bool quitting() const { return quit_; }
     bool textWanted(TextRequest& out);          // true once per request; answer with ui.entered()
@@ -57,7 +62,8 @@ public:
 private:
     // The members below are built in this order.
     Platform platform_;
-    StdioFiles files_;
+    StdioFiles folder_;
+    IFiles& files_;
 public:
     Assets assets;
 private:
@@ -85,6 +91,7 @@ private:
     std::string setting(const char* file, size_t maxLength, const char* allowed) const;
     void save(const char* file, const std::string& value) const;
     DeviceInfo device() const;
+    void measure(double start);
 
     FILE* log_ = nullptr;
     double started_;
