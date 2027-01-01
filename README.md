@@ -1,12 +1,12 @@
 # Open-Playlink
 
+**Polski** | [English](README.en.md)
+
 Nieoficjalne porty aplikacji **PlayLink**, czyli telefonicznych kontrolerów do gier na PS4, na inne urządzenia.
 
 **Strona do przygotowania portu: https://szczuru.github.io/Open-Playlink/**
 
 Wskazujesz na niej własny plik APK i pobierasz gotową paczkę. APK nie jest nigdzie wysyłany, wszystko działa w przeglądarce.
-
-*Unofficial ports of PlayLink companion apps (phone controllers for PS4 games). Use the page above with your own APK; it is processed in your browser and never uploaded.*
 
 ## Aplikacje
 
